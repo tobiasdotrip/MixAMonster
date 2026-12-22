@@ -1,0 +1,812 @@
+{
+  "schemaVersion": 1,
+  "gameName": "MixAMonster",
+  "language": "fr",
+  "meta": {
+    "description": "Tables de contenu canoniques pour MixAMonster, strictement alignées sur docs/CONTRACTS.md.",
+    "economySyncNote": "Les champs baseIncome, indicativePriceCoins et indicativeIncubationSeconds servent de référence Game Design ; en cas d'ajustement de pente économique par Agent B (docs/EconomyTables.json), les valeurs finales de EconomyTables.json priment sur les coûts/revenus après arbitrage."
+  },
+  "eggs": [
+    {
+      "eggId": "egg_meadow",
+      "nameFr": "Œuf de Clairière",
+      "themeFr": "Flore / Braise",
+      "alwaysAvailable": true,
+      "isSafetyFallback": true,
+      "indicativePriceCoins": "25",
+      "indicativeIncubationSeconds": 15,
+      "safetyIncubationSeconds": 5,
+      "visualSignature": "Coquille crème mouchetée de mousse vert tendre et parcourue de fines veinules ambrées tièdes.",
+      "pool": [
+        { "speciesId": "brindille", "weightPct": 50 },
+        { "speciesId": "braison", "weightPct": 50 }
+      ]
+    },
+    {
+      "eggId": "egg_storm",
+      "nameFr": "Œuf d'Orage",
+      "themeFr": "Foudre / Givre",
+      "alwaysAvailable": true,
+      "isSafetyFallback": false,
+      "indicativePriceCoins": "250",
+      "indicativeIncubationSeconds": 35,
+      "visualSignature": "Coquille bleu ardoise parcourue d'éclairs jaune vif et couronnée de cristaux de givre pâle.",
+      "pool": [
+        { "speciesId": "voltine", "weightPct": 55 },
+        { "speciesId": "givreau", "weightPct": 45 }
+      ]
+    },
+    {
+      "eggId": "egg_abyss",
+      "nameFr": "Œuf de Nébuleuse",
+      "themeFr": "Minéral / Éther",
+      "alwaysAvailable": true,
+      "isSafetyFallback": false,
+      "indicativePriceCoins": "3500",
+      "indicativeIncubationSeconds": 60,
+      "visualSignature": "Coquille d'obsidienne polie incrustée de facettes de cuivre brut et d'une lueur stellaire violette.",
+      "pool": [
+        { "speciesId": "ferroc", "weightPct": 55 },
+        { "speciesId": "lumelle", "weightPct": 45 }
+      ]
+    }
+  ],
+  "species": [
+    {
+      "speciesId": "brindille",
+      "nameFr": "Brindille",
+      "category": "base",
+      "family": "flora",
+      "isConductive": false,
+      "baseIncome": "2",
+      "sourceType": "egg",
+      "sourceId": "egg_meadow",
+      "starterIndex": 1,
+      "codexOrder": 1,
+      "description": "Un petit esprit végétal curieux dont la pousse sur la tête frémit dès que des pièces tintent sur le terrain.",
+      "loreHint": "Éclot dans un Œuf de Clairière. S'entend étonnamment bien avec la chaleur douce d'un Braison.",
+      "visualSignature": "Corps rond vert bourgeon, deux feuilles-oreilles souples, petite tige fleurie au sommet et yeux noisette lumineux."
+    },
+    {
+      "speciesId": "braison",
+      "nameFr": "Braison",
+      "category": "base",
+      "family": "ember",
+      "isConductive": false,
+      "baseIncome": "2",
+      "sourceType": "egg",
+      "sourceId": "egg_meadow",
+      "starterIndex": 2,
+      "codexOrder": 2,
+      "description": "Une boule de charbon tiède et joviale qui crépite doucement comme un feu de camp bienveillant.",
+      "loreHint": "Éclot dans un Œuf de Clairière. Réagit vivement au contact de la flore ou du givre.",
+      "visualSignature": "Silhouette trapue rouge braise et charbon doux, touffe de flammèche orangée sur le front et joues incandescentes."
+    },
+    {
+      "speciesId": "voltine",
+      "nameFr": "Voltine",
+      "category": "base",
+      "family": "volt",
+      "isConductive": true,
+      "baseIncome": "16",
+      "sourceType": "egg",
+      "sourceId": "egg_storm",
+      "starterIndex": null,
+      "codexOrder": 3,
+      "description": "Un vif lutin de foudre aux antennes en paratonnerre qui adore capter les orages avec un compagnon conducteur.",
+      "loreHint": "Éclot dans un Œuf d'Orage. Espèce conductrice : placez-en deux près de la couveuse sous un Orage.",
+      "visualSignature": "Corps agile jaune électrique et bleu nuit, double antenne en éclair crépitant et queue en bobine lumineuse."
+    },
+    {
+      "speciesId": "givreau",
+      "nameFr": "Givreau",
+      "category": "base",
+      "family": "frost",
+      "isConductive": false,
+      "baseIncome": "20",
+      "sourceType": "egg",
+      "sourceId": "egg_storm",
+      "starterIndex": null,
+      "codexOrder": 4,
+      "description": "Une petite créature cristalline paisible qui sème un givre étincelant partout où elle sautille.",
+      "loreHint": "Éclot dans un Œuf d'Orage. Sa rencontre avec une flamme douce libère des nuages de vapeur.",
+      "visualSignature": "Corps facetté bleu glacier translucide, collerette de flocons géométriques et sourire givré lumineux."
+    },
+    {
+      "speciesId": "ferroc",
+      "nameFr": "Ferroc",
+      "category": "base",
+      "family": "mineral",
+      "isConductive": true,
+      "baseIncome": "120",
+      "sourceType": "egg",
+      "sourceId": "egg_abyss",
+      "starterIndex": null,
+      "codexOrder": 5,
+      "description": "Un golem miniature taillé dans du minerai magnétique pur, calme, massif et remarquablement conducteur.",
+      "loreHint": "Éclot dans un Œuf de Nébuleuse. Espèce conductrice : s'harmonise puissamment avec la foudre.",
+      "visualSignature": "Torse hexagonal gris acier et cuivre poli, épaules aimantées flottantes et noyau central brillant."
+    },
+    {
+      "speciesId": "lumelle",
+      "nameFr": "Lumelle",
+      "category": "base",
+      "family": "ether",
+      "isConductive": false,
+      "baseIncome": "150",
+      "sourceType": "egg",
+      "sourceId": "egg_abyss",
+      "starterIndex": null,
+      "codexOrder": 6,
+      "description": "Une lanterne céleste flottante qui diffuse une brume astrale douce et fait éclore les plantes nocturnes.",
+      "loreHint": "Éclot dans un Œuf de Nébuleuse. Sa lueur éthérée réveille les essences végétales les plus simples.",
+      "visualSignature": "Cloche translucide lavande et indigo, halo d'étoiles en orbite lente et rubans lumineux flottants."
+    },
+    {
+      "speciesId": "pinflamme",
+      "nameFr": "Pinflamme",
+      "category": "hybrid_t1",
+      "family": "flora_ember",
+      "isConductive": false,
+      "baseIncome": "10",
+      "sourceType": "recipe",
+      "sourceId": "rec_pinflamme",
+      "starterIndex": null,
+      "codexOrder": 7,
+      "description": "Un conifère miniature au feuillage automnal ardent dont les pommes de pin luisent comme des lanternes.",
+      "loreHint": "Fusion de deux essences de la Clairière : la pousse verte et la braise vive.",
+      "visualSignature": "Silhouette conique d'aiguilles émeraude à pointes flamme, pomme de pin dorée au sommet et aura de flammèches."
+    },
+    {
+      "speciesId": "vapeurix",
+      "nameFr": "Vapeurix",
+      "category": "hybrid_t1",
+      "family": "ember_frost",
+      "isConductive": false,
+      "baseIncome": "75",
+      "sourceType": "recipe",
+      "sourceId": "rec_vapeurix",
+      "starterIndex": null,
+      "codexOrder": 8,
+      "description": "Un esprit de brume chaude et de cristaux fondants qui flotte au-dessus du sol dans un nuage irisé.",
+      "loreHint": "Né du contraste entre une flamme de Clairière et un cristal d'Orage.",
+      "visualSignature": "Corps de nuage nacré blanc-corail, anneau de cristaux bleus et braises en orbite alternée."
+    },
+    {
+      "speciesId": "sylvamp",
+      "nameFr": "Sylvamp",
+      "category": "hybrid_t1",
+      "family": "flora_ether",
+      "isConductive": false,
+      "baseIncome": "550",
+      "sourceType": "recipe",
+      "sourceId": "rec_sylvamp",
+      "starterIndex": null,
+      "codexOrder": 9,
+      "description": "Un arbrisseau bioluminescent dont chaque feuille porte une petite lanterne suspendue.",
+      "loreHint": "Fusionne la flore de la Clairière avec la lueur éthérée de la Nébuleuse.",
+      "visualSignature": "Tronc élancé vert émeraude, rameaux courbés portant trois lanternes violettes et pollen scintillant."
+    },
+    {
+      "speciesId": "foudroche",
+      "nameFr": "Foudroche",
+      "category": "hybrid_t1",
+      "family": "volt_mineral",
+      "isConductive": true,
+      "baseIncome": "700",
+      "sourceType": "recipe",
+      "sourceId": "rec_foudroche",
+      "starterIndex": null,
+      "codexOrder": 10,
+      "description": "Un colosse de basalte parcouru de veines de plasma qui canalise la foudre avec une stabilité souveraine.",
+      "loreHint": "L'union des deux espèces conductrices de base : foudre d'Orage et minerai de Nébuleuse.",
+      "visualSignature": "Blocs d'obsidienne en lévitation reliés par des arcs jaune-cyan, crête de cristal magnétique."
+    },
+    {
+      "speciesId": "pyrotonnerre",
+      "nameFr": "Pyrotonnerre",
+      "category": "hybrid_t2",
+      "family": "flora_ember_volt",
+      "isConductive": true,
+      "baseIncome": "220",
+      "sourceType": "recipe",
+      "sourceId": "rec_pyrotonnerre",
+      "starterIndex": null,
+      "codexOrder": 11,
+      "description": "Un phénix sylvestre électrisé né d'un premier hybride et d'un éclair, véritable condensateur vivant.",
+      "loreHint": "Hybride de palier 2 : combinez votre premier hybride de Clairière avec l'énergie d'Orage.",
+      "visualSignature": "Crinière d'aiguilles enflammées zébrées d'éclairs blancs, ailes de braise conductrice et cœur solaire."
+    },
+    {
+      "speciesId": "astralys",
+      "nameFr": "Astralys",
+      "category": "hybrid_t2",
+      "family": "ether_frost",
+      "isConductive": false,
+      "baseIncome": "2800",
+      "sourceType": "recipe",
+      "sourceId": "rec_astralys",
+      "starterIndex": null,
+      "codexOrder": 12,
+      "description": "Fleur cosmique née de deux lignées hybrides, dont les pétales reflètent des constellations entières.",
+      "loreHint": "Hybride suprême de palier 2 : mariez l'arbrisseau-lanterne et l'esprit de vapeur.",
+      "visualSignature": "Corolle céleste azur et améthyste flottante, anneaux planétaires givrés et couronne d'étoiles dorées."
+    }
+  ],
+  "recipes": [
+    {
+      "recipeId": "rec_pinflamme",
+      "tier": 1,
+      "parents": ["brindille", "braison"],
+      "resultSpeciesId": "pinflamme",
+      "commutative": true,
+      "tutorialFirstFusionGuaranteed": true,
+      "outcomes": {
+        "resultWeightPct": 80,
+        "parentAWeightPct": 10,
+        "parentBWeightPct": 10
+      },
+      "hintFr": "Deux compagnons de la Clairière — feuille et braise — éveillent une flamme sylvestre."
+    },
+    {
+      "recipeId": "rec_vapeurix",
+      "tier": 1,
+      "parents": ["braison", "givreau"],
+      "resultSpeciesId": "vapeurix",
+      "commutative": true,
+      "tutorialFirstFusionGuaranteed": false,
+      "outcomes": {
+        "resultWeightPct": 80,
+        "parentAWeightPct": 10,
+        "parentBWeightPct": 10
+      },
+      "hintFr": "Lorsque la braise rencontre le givre, une vapeur irisée prend vie."
+    },
+    {
+      "recipeId": "rec_sylvamp",
+      "tier": 1,
+      "parents": ["brindille", "lumelle"],
+      "resultSpeciesId": "sylvamp",
+      "commutative": true,
+      "tutorialFirstFusionGuaranteed": false,
+      "outcomes": {
+        "resultWeightPct": 80,
+        "parentAWeightPct": 10,
+        "parentBWeightPct": 10
+      },
+      "hintFr": "Une jeune pousse éclairée par une lanterne de Nébuleuse devient un arbre lumineux."
+    },
+    {
+      "recipeId": "rec_foudroche",
+      "tier": 1,
+      "parents": ["voltine", "ferroc"],
+      "resultSpeciesId": "foudroche",
+      "commutative": true,
+      "tutorialFirstFusionGuaranteed": false,
+      "outcomes": {
+        "resultWeightPct": 80,
+        "parentAWeightPct": 10,
+        "parentBWeightPct": 10
+      },
+      "hintFr": "Les deux conducteurs de base unis forment un pilier de foudre minérale."
+    },
+    {
+      "recipeId": "rec_pyrotonnerre",
+      "tier": 2,
+      "parents": ["pinflamme", "voltine"],
+      "resultSpeciesId": "pyrotonnerre",
+      "commutative": true,
+      "tutorialFirstFusionGuaranteed": false,
+      "outcomes": {
+        "resultWeightPct": 75,
+        "parentAWeightPct": 12.5,
+        "parentBWeightPct": 12.5
+      },
+      "hintFr": "Chargez l'hybride Pinflamme avec l'éclair d'une Voltine pour forger un conducteur ardent."
+    },
+    {
+      "recipeId": "rec_astralys",
+      "tier": 2,
+      "parents": ["sylvamp", "vapeurix"],
+      "resultSpeciesId": "astralys",
+      "commutative": true,
+      "tutorialFirstFusionGuaranteed": false,
+      "outcomes": {
+        "resultWeightPct": 75,
+        "parentAWeightPct": 12.5,
+        "parentBWeightPct": 12.5
+      },
+      "hintFr": "Unissez deux hybrides majeurs — Sylvamp et Vapeurix — pour faire éclore la fleur astrale."
+    }
+  ],
+  "offRecipeFusionRules": {
+    "differentParentsEachPct": 50,
+    "sameParentPct": 100,
+    "generationFormula": "max(genA, genB) + 1",
+    "inheritsMutations": true,
+    "rerollsSizeWithInheritance": true
+  },
+  "mutations": {
+    "canonicalOrder": ["Golden", "Frozen", "Electric", "Galaxy", "Void"],
+    "maxPerCreature": 5,
+    "allowDuplicates": false,
+    "inheritanceRules": {
+      "twoParentsPct": 75,
+      "oneParentPct": 35,
+      "zeroParentsUsesContextualSpontaneous": true,
+      "stabilizedPct": 100,
+      "useMaxOfInheritanceAndContextualSpontaneous": true
+    },
+    "multiMutationSynergy": [
+      { "count": 0, "mult": { "num": 100, "den": 100 } },
+      { "count": 1, "mult": { "num": 100, "den": 100 } },
+      { "count": 2, "mult": { "num": 115, "den": 100 } },
+      { "count": 3, "mult": { "num": 130, "den": 100 } },
+      { "count": 4, "mult": { "num": 145, "den": 100 } },
+      { "count": 5, "mult": { "num": 160, "den": 100 } }
+    ],
+    "items": [
+      {
+        "mutationId": "Golden",
+        "nameFr": "Doré",
+        "colorHex": "#F5C542",
+        "symbol": "★",
+        "incomeMult": { "num": 5, "den": 2 },
+        "baseRatePct": 8.0,
+        "contextualBonuses": []
+      },
+      {
+        "mutationId": "Frozen",
+        "nameFr": "Givré",
+        "colorHex": "#6FD8FF",
+        "symbol": "❄",
+        "incomeMult": { "num": 3, "den": 1 },
+        "baseRatePct": 6.0,
+        "contextualBonuses": [
+          { "condition": "weather_blizzard_or_boreal", "addPct": 24.0, "resultingPct": 30.0 }
+        ]
+      },
+      {
+        "mutationId": "Electric",
+        "nameFr": "Électrique",
+        "colorHex": "#FFE14D",
+        "symbol": "⚡",
+        "incomeMult": { "num": 4, "den": 1 },
+        "baseRatePct": 5.0,
+        "contextualBonuses": [
+          { "condition": "weather_storm_or_boreal", "addPct": 10.0, "resultingPct": 15.0 },
+          { "condition": "conductive_arc_under_storm_or_boreal", "addPct": 35.0, "resultingPct": 50.0 }
+        ]
+      },
+      {
+        "mutationId": "Galaxy",
+        "nameFr": "Galaxie",
+        "colorHex": "#A66BFF",
+        "symbol": "✦",
+        "incomeMult": { "num": 6, "den": 1 },
+        "baseRatePct": 2.5,
+        "contextualBonuses": [
+          { "condition": "weather_blizzard_or_boreal_or_zone2", "addPct": 2.5, "resultingPct": 5.0 }
+        ]
+      },
+      {
+        "mutationId": "Void",
+        "nameFr": "Néant",
+        "colorHex": "#522B7A",
+        "symbol": "◉",
+        "incomeMult": { "num": 10, "den": 1 },
+        "baseRatePct": 1.0,
+        "contextualBonuses": [
+          { "condition": "weather_boreal", "addPct": 4.0, "resultingPct": 5.0 }
+        ]
+      }
+    ]
+  },
+  "sizes": {
+    "exclusive": true,
+    "items": [
+      {
+        "sizeId": "Tiny",
+        "nameFr": "Minuscule",
+        "baseWeightPct": 20,
+        "incomeMult": { "num": 9, "den": 10 },
+        "visualScale": 0.72,
+        "secondaryEffectFr": "Accélère l'incubation locale de +8 % par créature placée (cumulable jusqu'à +32 %).",
+        "localIncubationSpeedBonusPct": 8,
+        "localIncubationSpeedCapPct": 32,
+        "conductiveArcRangeBonusStuds": 0
+      },
+      {
+        "sizeId": "Normal",
+        "nameFr": "Normale",
+        "baseWeightPct": 72,
+        "incomeMult": { "num": 1, "den": 1 },
+        "visualScale": 1.0,
+        "secondaryEffectFr": "Équilibré.",
+        "localIncubationSpeedBonusPct": 0,
+        "localIncubationSpeedCapPct": 0,
+        "conductiveArcRangeBonusStuds": 0
+      },
+      {
+        "sizeId": "Titanic",
+        "nameFr": "Titanesque",
+        "baseWeightPct": 8,
+        "incomeMult": { "num": 5, "den": 2 },
+        "visualScale": 1.55,
+        "secondaryEffectFr": "Augmente de +4 studs la portée d'arc conducteur si l'espèce est conductrice.",
+        "localIncubationSpeedBonusPct": 0,
+        "localIncubationSpeedCapPct": 0,
+        "conductiveArcRangeBonusStuds": 4
+      }
+    ],
+    "fusionDistributions": {
+      "zeroTitanicParents": { "Tiny": 20, "Normal": 72, "Titanic": 8 },
+      "oneTitanicParent": { "Tiny": 15, "Normal": 69, "Titanic": 16 },
+      "twoTitanicParents": { "Tiny": 10, "Normal": 62, "Titanic": 28 },
+      "stabilizedTitanic": { "Tiny": 0, "Normal": 0, "Titanic": 100 }
+    }
+  },
+  "weather": {
+    "naturalCycle": [
+      { "weatherId": "clear", "durationSeconds": 180 },
+      { "weatherId": "storm", "durationSeconds": 90 },
+      { "weatherId": "clear", "durationSeconds": 180 },
+      { "weatherId": "blizzard", "durationSeconds": 90 }
+    ],
+    "beacon": {
+      "cooldownSeconds": 180,
+      "localOnly": true,
+      "triggers": [
+        {
+          "weatherId": "storm",
+          "durationSeconds": 90,
+          "requiresUpgrade": null,
+          "indicativeCostCoins": "150"
+        },
+        {
+          "weatherId": "blizzard",
+          "durationSeconds": 90,
+          "requiresUpgrade": null,
+          "indicativeCostCoins": "200"
+        },
+        {
+          "weatherId": "boreal",
+          "durationSeconds": 120,
+          "requiresUpgrade": "dualClimateIncubator",
+          "indicativeCostCoins": "1000000000000000000000000000000000"
+        }
+      ]
+    },
+    "events": [
+      {
+        "weatherId": "clear",
+        "nameFr": "Calme",
+        "colorHex": "#87CEEB",
+        "allowsConductiveArc": false,
+        "descriptionFr": "Ciel limpide et taux spontanés standards.",
+        "mutationBonusesPct": {}
+      },
+      {
+        "weatherId": "storm",
+        "nameFr": "Orage",
+        "colorHex": "#FFE14D",
+        "allowsConductiveArc": true,
+        "descriptionFr": "Éclairs actifs : +10 % sur Électrique, et +35 % supplémentaires (total 50 %) si un arc conducteur charge la couveuse.",
+        "mutationBonusesPct": {
+          "Electric": 10.0
+        },
+        "arcBonusPct": {
+          "Electric": 35.0
+        }
+      },
+      {
+        "weatherId": "blizzard",
+        "nameFr": "Blizzard",
+        "colorHex": "#6FD8FF",
+        "allowsConductiveArc": false,
+        "descriptionFr": "Champ givrant sur le terrain : +24 % sur Givré (total 30 %) et +2.5 % sur Galaxie (total 5 %).",
+        "mutationBonusesPct": {
+          "Frozen": 24.0,
+          "Galaxy": 2.5
+        }
+      },
+      {
+        "weatherId": "boreal",
+        "nameFr": "Tempête Boréale",
+        "colorHex": "#8C52FF",
+        "allowsConductiveArc": true,
+        "requiresUpgrade": "dualClimateIncubator",
+        "descriptionFr": "Bi-climat post-Dc : combine Orage (arc conducteur inclus) et Blizzard, plus +4 % sur Néant (total 5 %).",
+        "mutationBonusesPct": {
+          "Frozen": 24.0,
+          "Electric": 10.0,
+          "Galaxy": 2.5,
+          "Void": 4.0
+        },
+        "arcBonusPct": {
+          "Electric": 35.0
+        }
+      }
+    ]
+  },
+  "clues": [
+    {
+      "clueId": "clue_first_hatch",
+      "titleFr": "Première éclosion",
+      "category": "onboarding",
+      "hintFr": "Approchez-vous de votre couveuse lumineuse pour faire éclore votre premier Œuf de Clairière.",
+      "unlockCondition": "hatched_count >= 1"
+    },
+    {
+      "clueId": "clue_rec_pinflamme",
+      "titleFr": "L'étincelle de la Clairière",
+      "category": "recipe",
+      "targetRecipeId": "rec_pinflamme",
+      "hintFr": "Au Laboratoire, unissez Brindille et Braison pour créer votre premier hybride garanti : Pinflamme.",
+      "unlockCondition": "discovered_species >= 2"
+    },
+    {
+      "clueId": "clue_arc_electric",
+      "titleFr": "L'arc conducteur",
+      "category": "signature",
+      "hintFr": "Placez deux monstres conducteurs (Voltine, Ferroc, Foudroche ou Pyrotonnerre) sur deux emplacements voisins autour de la couveuse (≤ 18 studs) pendant un Orage ou via la Balise Météo.",
+      "unlockCondition": "first_fusion_done == true"
+    },
+    {
+      "clueId": "clue_blizzard_frozen",
+      "titleFr": "Souffle de Blizzard",
+      "category": "weather",
+      "hintFr": "Faites éclore un œuf ou lancez une fusion pendant un Blizzard pour porter la chance de Givré à 30 %.",
+      "unlockCondition": "first_fusion_done == true"
+    },
+    {
+      "clueId": "clue_rec_vapeurix",
+      "titleFr": "Choc thermique",
+      "category": "recipe",
+      "targetRecipeId": "rec_vapeurix",
+      "hintFr": "Essayez de marier une flamme de la Clairière (Braison) avec un cristal d'Orage (Givreau).",
+      "unlockCondition": "discovered_species_has('givreau')"
+    },
+    {
+      "clueId": "clue_rec_pyrotonnerre",
+      "titleFr": "Hybride de seconde lignée",
+      "category": "recipe",
+      "targetRecipeId": "rec_pyrotonnerre",
+      "hintFr": "Les hybrides peuvent eux-mêmes fusionner ! Tentez Pinflamme + Voltine au Laboratoire.",
+      "unlockCondition": "discovered_species_has('pinflamme') and discovered_species_has('voltine')"
+    },
+    {
+      "clueId": "clue_rec_foudroche",
+      "titleFr": "Pilier conducteur",
+      "category": "recipe",
+      "targetRecipeId": "rec_foudroche",
+      "hintFr": "Combinez les deux espèces conductrices de base : Voltine et Ferroc.",
+      "unlockCondition": "discovered_species_has('ferroc')"
+    },
+    {
+      "clueId": "clue_rec_sylvamp",
+      "titleFr": "Lanterne végétale",
+      "category": "recipe",
+      "targetRecipeId": "rec_sylvamp",
+      "hintFr": "Associez Brindille à la lueur de Lumelle pour réveiller Sylvamp.",
+      "unlockCondition": "discovered_species_has('lumelle')"
+    },
+    {
+      "clueId": "clue_rec_astralys",
+      "titleFr": "Fleur des constellations",
+      "category": "recipe",
+      "targetRecipeId": "rec_astralys",
+      "hintFr": "L'apogée du Laboratoire : unissez deux hybrides distincts, Sylvamp et Vapeurix.",
+      "unlockCondition": "discovered_species_has('sylvamp') or discovered_species_has('vapeurix')"
+    },
+    {
+      "clueId": "clue_multi_mutation",
+      "titleFr": "Synergie de lignée",
+      "category": "genetics",
+      "hintFr": "Fusionnez deux parents portant des mutations différentes pour cumuler 2 à 5 mutations et activer jusqu'à +60 % de synergie.",
+      "unlockCondition": "total_mutations_seen >= 2"
+    }
+  ],
+  "tutorialSteps": [
+    {
+      "step": 0,
+      "id": "hatch_starter_1",
+      "titleFr": "Éclore le 1er œuf",
+      "hudHintFr": "Touchez la couveuse pour faire éclore votre 1er œuf gratuit.",
+      "guideTarget": "plot_incubator_1",
+      "nonBlocking": true,
+      "modalDialog": false,
+      "serverSetup": {
+        "eggId": "egg_meadow",
+        "guaranteedSpecies": "brindille",
+        "placedInIncubator": 1,
+        "initialWaitSeconds": 0
+      },
+      "completionCondition": "starter_brindille_hatched",
+      "targetElapsedSeconds": 15
+    },
+    {
+      "step": 1,
+      "id": "hatch_starter_2",
+      "titleFr": "Éclore le 2e œuf",
+      "hudHintFr": "Votre 2e œuf gratuit incube déjà : faites-le éclore !",
+      "guideTarget": "plot_incubator_1",
+      "nonBlocking": true,
+      "modalDialog": false,
+      "serverSetup": {
+        "eggId": "egg_meadow",
+        "guaranteedSpecies": "braison",
+        "autoLoadOnStep1": true,
+        "initialWaitSeconds": 8
+      },
+      "completionCondition": "starter_braison_hatched",
+      "targetElapsedSeconds": 40
+    },
+    {
+      "step": 2,
+      "id": "first_fusion_pinflamme",
+      "titleFr": "Première fusion au Laboratoire",
+      "hudHintFr": "Suivez la piste lumineuse vers le Laboratoire pour fusionner Brindille + Braison (Pinflamme garanti).",
+      "guideTarget": "central_lab",
+      "nonBlocking": true,
+      "modalDialog": false,
+      "serverSetup": {
+        "guaranteedRecipeId": "rec_pinflamme",
+        "guaranteeRatePct": 100
+      },
+      "completionCondition": "first_fusion_done",
+      "targetElapsedSeconds": 105
+    },
+    {
+      "step": 3,
+      "id": "free_play_codex_lead",
+      "titleFr": "Exploration libre",
+      "hudHintFr": "Carnet débloqué : achetez un Œuf d'Orage pour découvrir les monstres conducteurs.",
+      "guideTarget": "codex_next_clue",
+      "nonBlocking": true,
+      "modalDialog": false,
+      "serverSetup": {},
+      "completionCondition": "ongoing",
+      "targetElapsedSeconds": 180
+    }
+  ],
+  "plotSlotOffsets": {
+    "plotDimensions": {
+      "widthStuds": 64,
+      "depthStuds": 64,
+      "starterSlots": 4,
+      "maxSlots": 12
+    },
+    "arcRules": {
+      "baseMaxRangeStuds": 18,
+      "titanicRangeBonusPerCreatureStuds": 4,
+      "incubatorZoneRadiusStuds": 12,
+      "requiredWeather": ["storm", "boreal"],
+      "chargePersistence": "persists_on_egg_once_charged"
+    },
+    "incubators": [
+      {
+        "incubatorIndex": 1,
+        "id": "incubator_1",
+        "nameFr": "Couveuse Principale",
+        "unlockedByDefault": true,
+        "requiresUpgrade": null,
+        "offset": { "x": 0, "y": 0, "z": 0 }
+      },
+      {
+        "incubatorIndex": 2,
+        "id": "incubator_2",
+        "nameFr": "Couveuse Zone 2",
+        "unlockedByDefault": false,
+        "requiresUpgrade": "dualMutationZone",
+        "offset": { "x": 0, "y": 0, "z": -21 }
+      }
+    ],
+    "landmarks": {
+      "spawnPoint": { "x": 0, "y": 0, "z": 21 },
+      "plotSign": { "x": 0, "y": 0, "z": 27 },
+      "weatherBeacon": { "x": -22, "y": 0, "z": 14 }
+    },
+    "slots": [
+      {
+        "slotIndex": 1,
+        "ring": "inner",
+        "unlockedAtStart": true,
+        "offset": { "x": -7, "y": 0, "z": 7 },
+        "recommendedRole": "arc_incubator_1"
+      },
+      {
+        "slotIndex": 2,
+        "ring": "inner",
+        "unlockedAtStart": true,
+        "offset": { "x": 7, "y": 0, "z": 7 },
+        "recommendedRole": "arc_incubator_1"
+      },
+      {
+        "slotIndex": 3,
+        "ring": "inner",
+        "unlockedAtStart": true,
+        "offset": { "x": -7, "y": 0, "z": -7 },
+        "recommendedRole": "arc_incubator_1"
+      },
+      {
+        "slotIndex": 4,
+        "ring": "inner",
+        "unlockedAtStart": true,
+        "offset": { "x": 7, "y": 0, "z": -7 },
+        "recommendedRole": "arc_incubator_1"
+      },
+      {
+        "slotIndex": 5,
+        "ring": "middle",
+        "unlockedAtStart": false,
+        "offset": { "x": -14, "y": 0, "z": 0 },
+        "recommendedRole": "arc_or_income"
+      },
+      {
+        "slotIndex": 6,
+        "ring": "middle",
+        "unlockedAtStart": false,
+        "offset": { "x": 14, "y": 0, "z": 0 },
+        "recommendedRole": "arc_or_income"
+      },
+      {
+        "slotIndex": 7,
+        "ring": "middle",
+        "unlockedAtStart": false,
+        "offset": { "x": 0, "y": 0, "z": 14 },
+        "recommendedRole": "arc_or_income"
+      },
+      {
+        "slotIndex": 8,
+        "ring": "middle",
+        "unlockedAtStart": false,
+        "offset": { "x": 0, "y": 0, "z": -14 },
+        "recommendedRole": "arc_bridge_zone1_zone2"
+      },
+      {
+        "slotIndex": 9,
+        "ring": "outer",
+        "unlockedAtStart": false,
+        "offset": { "x": -8, "y": 0, "z": -21 },
+        "recommendedRole": "arc_incubator_2"
+      },
+      {
+        "slotIndex": 10,
+        "ring": "outer",
+        "unlockedAtStart": false,
+        "offset": { "x": 8, "y": 0, "z": -21 },
+        "recommendedRole": "arc_incubator_2"
+      },
+      {
+        "slotIndex": 11,
+        "ring": "outer",
+        "unlockedAtStart": false,
+        "offset": { "x": -17, "y": 0, "z": 11 },
+        "recommendedRole": "income_or_tiny_speed"
+      },
+      {
+        "slotIndex": 12,
+        "ring": "outer",
+        "unlockedAtStart": false,
+        "offset": { "x": 17, "y": 0, "z": 11 },
+        "recommendedRole": "income_or_tiny_speed"
+      }
+    ],
+    "worldLayout": {
+      "centralPlaza": {
+        "center": { "x": 0, "y": 0, "z": 0 },
+        "radiusStuds": 42,
+        "weatherStele": { "x": 0, "y": 0, "z": 0 },
+        "shop": { "x": -28, "y": 0, "z": -24 },
+        "lab": { "x": 28, "y": 0, "z": -24 }
+      },
+      "plots": [
+        { "plotId": 1, "nameFr": "Terrain Nord (Clairière)", "center": { "x": 0, "y": 0, "z": -96 }, "yawDeg": 0 },
+        { "plotId": 2, "nameFr": "Terrain Est (Brise)", "center": { "x": 96, "y": 0, "z": 0 }, "yawDeg": -90 },
+        { "plotId": 3, "nameFr": "Terrain Sud (Braise)", "center": { "x": 0, "y": 0, "z": 96 }, "yawDeg": 180 },
+        { "plotId": 4, "nameFr": "Terrain Ouest (Nébuleuse)", "center": { "x": -96, "y": 0, "z": 0 }, "yawDeg": 90 }
+      ]
+    }
+  }
+}

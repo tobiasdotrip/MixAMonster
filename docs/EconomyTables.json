@@ -1,0 +1,1263 @@
+{
+  "schemaVersion": 1,
+  "currency": "coins",
+  "bigIntBase": 10000000,
+  "scale": {
+    "system": "short_scale",
+    "scientificThresholdExponent": 66,
+    "significantDigits": 3,
+    "balanceRounding": "floor",
+    "costRounding": "ceil",
+    "suffixes": [
+      {
+        "exponent": 3,
+        "suffix": "K"
+      },
+      {
+        "exponent": 6,
+        "suffix": "M"
+      },
+      {
+        "exponent": 9,
+        "suffix": "B"
+      },
+      {
+        "exponent": 12,
+        "suffix": "T"
+      },
+      {
+        "exponent": 15,
+        "suffix": "Qa"
+      },
+      {
+        "exponent": 18,
+        "suffix": "Qi"
+      },
+      {
+        "exponent": 21,
+        "suffix": "Sx"
+      },
+      {
+        "exponent": 24,
+        "suffix": "Sp"
+      },
+      {
+        "exponent": 27,
+        "suffix": "Oc"
+      },
+      {
+        "exponent": 30,
+        "suffix": "No"
+      },
+      {
+        "exponent": 33,
+        "suffix": "Dc"
+      },
+      {
+        "exponent": 36,
+        "suffix": "Ud"
+      },
+      {
+        "exponent": 39,
+        "suffix": "Dd"
+      },
+      {
+        "exponent": 42,
+        "suffix": "Td"
+      },
+      {
+        "exponent": 45,
+        "suffix": "Qad"
+      },
+      {
+        "exponent": 48,
+        "suffix": "Qid"
+      },
+      {
+        "exponent": 51,
+        "suffix": "Sxd"
+      },
+      {
+        "exponent": 54,
+        "suffix": "Spd"
+      },
+      {
+        "exponent": 57,
+        "suffix": "Ocd"
+      },
+      {
+        "exponent": 60,
+        "suffix": "Nod"
+      },
+      {
+        "exponent": 63,
+        "suffix": "Vg"
+      }
+    ]
+  },
+  "offlineRewards": {
+    "rateNum": 50,
+    "rateDen": 100,
+    "maxSeconds": 14400,
+    "minSeconds": 60,
+    "singleClaimGuard": true,
+    "serverTimeAuthority": true
+  },
+  "antiSoftlock": {
+    "freeEggId": "egg_meadow",
+    "requireZeroCreatures": true,
+    "requireZeroPendingEggs": true,
+    "requireCoinsBelowEggCost": true
+  },
+  "starterTutorial": {
+    "startingCoins": "0",
+    "startingPlotSlots": 4,
+    "startingIncubatorLevel": 1,
+    "freeEggs": [
+      {
+        "eggId": "egg_meadow",
+        "guaranteedSpecies": "brindille"
+      },
+      {
+        "eggId": "egg_meadow",
+        "guaranteedSpecies": "braison"
+      }
+    ],
+    "firstFusionGuaranteedRecipe": "rec_pinflamme"
+  },
+  "eggs": {
+    "egg_meadow": {
+      "nameFr": "Œuf de Clairière",
+      "cost": "25",
+      "baseHatchSeconds": 10,
+      "alwaysAvailable": true,
+      "speciesWeightsBps": {
+        "brindille": 5000,
+        "braison": 5000
+      }
+    },
+    "egg_storm": {
+      "nameFr": "Œuf d'Orage",
+      "cost": "250",
+      "baseHatchSeconds": 25,
+      "alwaysAvailable": true,
+      "speciesWeightsBps": {
+        "voltine": 5500,
+        "givreau": 4500
+      }
+    },
+    "egg_abyss": {
+      "nameFr": "Œuf de Nébuleuse",
+      "cost": "2500",
+      "baseHatchSeconds": 45,
+      "alwaysAvailable": true,
+      "speciesWeightsBps": {
+        "ferroc": 5500,
+        "lumelle": 4500
+      }
+    }
+  },
+  "species": {
+    "brindille": {
+      "nameFr": "Brindille",
+      "category": "base",
+      "family": "flora",
+      "isConductive": false,
+      "source": "egg_meadow",
+      "baseCoinsPerSec": "2"
+    },
+    "braison": {
+      "nameFr": "Braison",
+      "category": "base",
+      "family": "ember",
+      "isConductive": false,
+      "source": "egg_meadow",
+      "baseCoinsPerSec": "3"
+    },
+    "voltine": {
+      "nameFr": "Voltine",
+      "category": "base",
+      "family": "volt",
+      "isConductive": true,
+      "source": "egg_storm",
+      "baseCoinsPerSec": "8"
+    },
+    "givreau": {
+      "nameFr": "Givreau",
+      "category": "base",
+      "family": "frost",
+      "isConductive": false,
+      "source": "egg_storm",
+      "baseCoinsPerSec": "10"
+    },
+    "ferroc": {
+      "nameFr": "Ferroc",
+      "category": "base",
+      "family": "mineral",
+      "isConductive": true,
+      "source": "egg_abyss",
+      "baseCoinsPerSec": "32"
+    },
+    "lumelle": {
+      "nameFr": "Lumelle",
+      "category": "base",
+      "family": "ether",
+      "isConductive": false,
+      "source": "egg_abyss",
+      "baseCoinsPerSec": "40"
+    },
+    "pinflamme": {
+      "nameFr": "Pinflamme",
+      "category": "hybrid_t1",
+      "family": "flora_ember",
+      "isConductive": false,
+      "source": "rec_pinflamme",
+      "baseCoinsPerSec": "12"
+    },
+    "vapeurix": {
+      "nameFr": "Vapeurix",
+      "category": "hybrid_t1",
+      "family": "ember_frost",
+      "isConductive": false,
+      "source": "rec_vapeurix",
+      "baseCoinsPerSec": "36"
+    },
+    "foudroche": {
+      "nameFr": "Foudroche",
+      "category": "hybrid_t1",
+      "family": "volt_mineral",
+      "isConductive": true,
+      "source": "rec_foudroche",
+      "baseCoinsPerSec": "110"
+    },
+    "sylvamp": {
+      "nameFr": "Sylvamp",
+      "category": "hybrid_t1",
+      "family": "flora_ether",
+      "isConductive": false,
+      "source": "rec_sylvamp",
+      "baseCoinsPerSec": "130"
+    },
+    "pyrotonnerre": {
+      "nameFr": "Pyrotonnerre",
+      "category": "hybrid_t2",
+      "family": "flora_ember_volt",
+      "isConductive": true,
+      "source": "rec_pyrotonnerre",
+      "baseCoinsPerSec": "320"
+    },
+    "astralys": {
+      "nameFr": "Astralys",
+      "category": "hybrid_t2",
+      "family": "ether_frost",
+      "isConductive": false,
+      "source": "rec_astralys",
+      "baseCoinsPerSec": "650"
+    }
+  },
+  "recipes": {
+    "rec_pinflamme": {
+      "parents": [
+        "brindille",
+        "braison"
+      ],
+      "result": "pinflamme",
+      "successBps": 8000,
+      "fallbackParentABps": 1000,
+      "fallbackParentBBps": 1000,
+      "firstFusionGuaranteed": true
+    },
+    "rec_foudroche": {
+      "parents": [
+        "voltine",
+        "ferroc"
+      ],
+      "result": "foudroche",
+      "successBps": 8000,
+      "fallbackParentABps": 1000,
+      "fallbackParentBBps": 1000,
+      "firstFusionGuaranteed": false
+    },
+    "rec_vapeurix": {
+      "parents": [
+        "braison",
+        "givreau"
+      ],
+      "result": "vapeurix",
+      "successBps": 8000,
+      "fallbackParentABps": 1000,
+      "fallbackParentBBps": 1000,
+      "firstFusionGuaranteed": false
+    },
+    "rec_sylvamp": {
+      "parents": [
+        "brindille",
+        "lumelle"
+      ],
+      "result": "sylvamp",
+      "successBps": 8000,
+      "fallbackParentABps": 1000,
+      "fallbackParentBBps": 1000,
+      "firstFusionGuaranteed": false
+    },
+    "rec_pyrotonnerre": {
+      "parents": [
+        "pinflamme",
+        "voltine"
+      ],
+      "result": "pyrotonnerre",
+      "successBps": 7500,
+      "fallbackParentABps": 1250,
+      "fallbackParentBBps": 1250,
+      "firstFusionGuaranteed": false
+    },
+    "rec_astralys": {
+      "parents": [
+        "sylvamp",
+        "vapeurix"
+      ],
+      "result": "astralys",
+      "successBps": 7500,
+      "fallbackParentABps": 1250,
+      "fallbackParentBBps": 1250,
+      "firstFusionGuaranteed": false
+    }
+  },
+  "mutations": {
+    "canonicalOrder": [
+      "Golden",
+      "Frozen",
+      "Electric",
+      "Galaxy",
+      "Void"
+    ],
+    "inheritBothParentsBps": 7500,
+    "inheritOneParentBps": 3500,
+    "maxPerCreature": 5,
+    "items": {
+      "Golden": {
+        "nameFr": "Doré",
+        "multNum": 5,
+        "multDen": 2,
+        "baseRateBps": 800,
+        "stormBonusBps": 0,
+        "arcBonusBps": 0,
+        "blizzardBonusBps": 0,
+        "zone2BonusBps": 0,
+        "borealExtraBonusBps": 0,
+        "incubatorTier": "common"
+      },
+      "Frozen": {
+        "nameFr": "Givré",
+        "multNum": 3,
+        "multDen": 1,
+        "baseRateBps": 600,
+        "stormBonusBps": 0,
+        "arcBonusBps": 0,
+        "blizzardBonusBps": 2400,
+        "zone2BonusBps": 0,
+        "borealExtraBonusBps": 0,
+        "incubatorTier": "common"
+      },
+      "Electric": {
+        "nameFr": "Électrique",
+        "multNum": 4,
+        "multDen": 1,
+        "baseRateBps": 500,
+        "stormBonusBps": 1000,
+        "arcBonusBps": 3500,
+        "blizzardBonusBps": 0,
+        "zone2BonusBps": 0,
+        "borealExtraBonusBps": 0,
+        "incubatorTier": "common"
+      },
+      "Galaxy": {
+        "nameFr": "Galaxie",
+        "multNum": 6,
+        "multDen": 1,
+        "baseRateBps": 250,
+        "stormBonusBps": 0,
+        "arcBonusBps": 0,
+        "blizzardBonusBps": 250,
+        "zone2BonusBps": 250,
+        "borealExtraBonusBps": 0,
+        "incubatorTier": "rare"
+      },
+      "Void": {
+        "nameFr": "Néant",
+        "multNum": 10,
+        "multDen": 1,
+        "baseRateBps": 100,
+        "stormBonusBps": 0,
+        "arcBonusBps": 0,
+        "blizzardBonusBps": 0,
+        "zone2BonusBps": 150,
+        "borealExtraBonusBps": 400,
+        "incubatorTier": "void"
+      }
+    },
+    "synergyByCount": {
+      "0": {
+        "num": 100,
+        "den": 100
+      },
+      "1": {
+        "num": 100,
+        "den": 100
+      },
+      "2": {
+        "num": 115,
+        "den": 100
+      },
+      "3": {
+        "num": 130,
+        "den": 100
+      },
+      "4": {
+        "num": 145,
+        "den": 100
+      },
+      "5": {
+        "num": 160,
+        "den": 100
+      }
+    }
+  },
+  "sizes": {
+    "items": {
+      "Tiny": {
+        "nameFr": "Minuscule",
+        "baseWeightBps": 2000,
+        "multNum": 9,
+        "multDen": 10,
+        "hatchSpeedBonusPct": 8,
+        "hatchSpeedCapPct": 32,
+        "arcRangeBonusStuds": 0
+      },
+      "Normal": {
+        "nameFr": "Normale",
+        "baseWeightBps": 7200,
+        "multNum": 1,
+        "multDen": 1,
+        "hatchSpeedBonusPct": 0,
+        "hatchSpeedCapPct": 0,
+        "arcRangeBonusStuds": 0
+      },
+      "Titanic": {
+        "nameFr": "Titanesque",
+        "baseWeightBps": 800,
+        "multNum": 5,
+        "multDen": 2,
+        "hatchSpeedBonusPct": 0,
+        "hatchSpeedCapPct": 0,
+        "arcRangeBonusStuds": 4
+      }
+    },
+    "fusionWeightsBps": {
+      "0": {
+        "Tiny": 2000,
+        "Normal": 7200,
+        "Titanic": 800
+      },
+      "1": {
+        "Tiny": 1500,
+        "Normal": 6900,
+        "Titanic": 1600
+      },
+      "2": {
+        "Tiny": 1000,
+        "Normal": 6200,
+        "Titanic": 2800
+      }
+    }
+  },
+  "generationBonus": {
+    "perGenerationNum": 10,
+    "perGenerationDen": 100,
+    "maxEffectiveGeneration": 50
+  },
+  "weather": {
+    "clear": {
+      "nameFr": "Calme",
+      "naturalDurationSeconds": 180,
+      "beaconAvailable": false,
+      "arcEnabled": false
+    },
+    "storm": {
+      "nameFr": "Orage",
+      "naturalDurationSeconds": 120,
+      "beaconAvailable": true,
+      "beaconDurationSeconds": 120,
+      "beaconCooldownSeconds": 180,
+      "requiresUpgrade": null,
+      "arcEnabled": true
+    },
+    "blizzard": {
+      "nameFr": "Blizzard",
+      "naturalDurationSeconds": 120,
+      "beaconAvailable": true,
+      "beaconDurationSeconds": 120,
+      "beaconCooldownSeconds": 180,
+      "requiresUpgrade": null,
+      "arcEnabled": false
+    },
+    "boreal": {
+      "nameFr": "Tempête Boréale",
+      "naturalDurationSeconds": 0,
+      "beaconAvailable": true,
+      "beaconDurationSeconds": 180,
+      "beaconCooldownSeconds": 240,
+      "requiresUpgrade": "dual_climate_incubator",
+      "arcEnabled": true
+    },
+    "arcConductor": {
+      "baseRangeStuds": 18,
+      "incubatorRadiusStuds": 12,
+      "preDualClimateGlobalMultNum": 125,
+      "preDualClimateGlobalMultDen": 100
+    }
+  },
+  "upgrades": {
+    "plotSlots": [
+      {
+        "slotCount": 5,
+        "cost": "100"
+      },
+      {
+        "slotCount": 6,
+        "cost": "1200"
+      },
+      {
+        "slotCount": 7,
+        "cost": "18000"
+      },
+      {
+        "slotCount": 8,
+        "cost": "300000"
+      },
+      {
+        "slotCount": 9,
+        "cost": "6000000"
+      },
+      {
+        "slotCount": 10,
+        "cost": "200000000"
+      },
+      {
+        "slotCount": 11,
+        "cost": "250000000000000"
+      },
+      {
+        "slotCount": 12,
+        "cost": "500000000000000000000"
+      }
+    ],
+    "incubatorLevel": [
+      {
+        "level": 1,
+        "cost": "0",
+        "speedBonusPct": 0,
+        "commonMutBonusBps": 0,
+        "rareMutBonusBps": 0,
+        "voidMutBonusBps": 0
+      },
+      {
+        "level": 2,
+        "cost": "200",
+        "speedBonusPct": 15,
+        "commonMutBonusBps": 40,
+        "rareMutBonusBps": 15,
+        "voidMutBonusBps": 10
+      },
+      {
+        "level": 3,
+        "cost": "3500",
+        "speedBonusPct": 30,
+        "commonMutBonusBps": 80,
+        "rareMutBonusBps": 30,
+        "voidMutBonusBps": 20
+      },
+      {
+        "level": 4,
+        "cost": "60000",
+        "speedBonusPct": 50,
+        "commonMutBonusBps": 120,
+        "rareMutBonusBps": 45,
+        "voidMutBonusBps": 30
+      },
+      {
+        "level": 5,
+        "cost": "1200000",
+        "speedBonusPct": 70,
+        "commonMutBonusBps": 160,
+        "rareMutBonusBps": 60,
+        "voidMutBonusBps": 40
+      },
+      {
+        "level": 6,
+        "cost": "30000000",
+        "speedBonusPct": 90,
+        "commonMutBonusBps": 200,
+        "rareMutBonusBps": 75,
+        "voidMutBonusBps": 50
+      },
+      {
+        "level": 7,
+        "cost": "1000000000",
+        "speedBonusPct": 110,
+        "commonMutBonusBps": 240,
+        "rareMutBonusBps": 90,
+        "voidMutBonusBps": 60
+      },
+      {
+        "level": 8,
+        "cost": "50000000000",
+        "speedBonusPct": 130,
+        "commonMutBonusBps": 280,
+        "rareMutBonusBps": 105,
+        "voidMutBonusBps": 70
+      },
+      {
+        "level": 9,
+        "cost": "3000000000000",
+        "speedBonusPct": 150,
+        "commonMutBonusBps": 320,
+        "rareMutBonusBps": 120,
+        "voidMutBonusBps": 80
+      },
+      {
+        "level": 10,
+        "cost": "2000000000000000",
+        "speedBonusPct": 175,
+        "commonMutBonusBps": 360,
+        "rareMutBonusBps": 140,
+        "voidMutBonusBps": 95
+      },
+      {
+        "level": 11,
+        "cost": "200000000000000000000",
+        "speedBonusPct": 200,
+        "commonMutBonusBps": 400,
+        "rareMutBonusBps": 160,
+        "voidMutBonusBps": 110
+      },
+      {
+        "level": 12,
+        "cost": "200000000000000000000000000",
+        "speedBonusPct": 225,
+        "commonMutBonusBps": 450,
+        "rareMutBonusBps": 180,
+        "voidMutBonusBps": 125
+      },
+      {
+        "level": 13,
+        "cost": "5000000000000000000000000000000000",
+        "speedBonusPct": 250,
+        "commonMutBonusBps": 500,
+        "rareMutBonusBps": 210,
+        "voidMutBonusBps": 150
+      },
+      {
+        "level": 14,
+        "cost": "500000000000000000000000000000000000000000000",
+        "speedBonusPct": 275,
+        "commonMutBonusBps": 550,
+        "rareMutBonusBps": 240,
+        "voidMutBonusBps": 175
+      },
+      {
+        "level": 15,
+        "cost": "5000000000000000000000000000000000000000000000000000000",
+        "speedBonusPct": 300,
+        "commonMutBonusBps": 600,
+        "rareMutBonusBps": 280,
+        "voidMutBonusBps": 200
+      }
+    ],
+    "lineageAmpFormula": {
+      "maxSpecies": 12,
+      "diversityDenominator": 144,
+      "plotBaseOffset": 6,
+      "description": "mult = (144 * baseMultDen + (baseMultNum - baseMultDen) * codexSpeciesCount * (6 + uniqueSpeciesOnPlot)) / (144 * baseMultDen)"
+    },
+    "lineageAmpLevel": [
+      {
+        "level": 0,
+        "cost": "0",
+        "baseMultNum": "1",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 1,
+        "cost": "2500",
+        "baseMultNum": "3",
+        "baseMultDen": "2"
+      },
+      {
+        "level": 2,
+        "cost": "35000",
+        "baseMultNum": "9",
+        "baseMultDen": "4"
+      },
+      {
+        "level": 3,
+        "cost": "500000",
+        "baseMultNum": "7",
+        "baseMultDen": "2"
+      },
+      {
+        "level": 4,
+        "cost": "8000000",
+        "baseMultNum": "6",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 5,
+        "cost": "150000000",
+        "baseMultNum": "11",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 6,
+        "cost": "3500000000",
+        "baseMultNum": "22",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 7,
+        "cost": "100000000000",
+        "baseMultNum": "45",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 8,
+        "cost": "3500000000000",
+        "baseMultNum": "100",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 9,
+        "cost": "250000000000000",
+        "baseMultNum": "250",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 10,
+        "cost": "300000000000000000",
+        "baseMultNum": "650",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 11,
+        "cost": "500000000000000000000",
+        "baseMultNum": "1800",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 12,
+        "cost": "10000000000000000000000000",
+        "baseMultNum": "5000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 13,
+        "cost": "500000000000000000000000000000",
+        "baseMultNum": "15000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 14,
+        "cost": "1000000000000000000000000000000000000",
+        "baseMultNum": "45000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 15,
+        "cost": "100000000000000000000000000000000000000000",
+        "baseMultNum": "135000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 16,
+        "cost": "10000000000000000000000000000000000000000000000",
+        "baseMultNum": "400000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 17,
+        "cost": "1000000000000000000000000000000000000000000000000000",
+        "baseMultNum": "1200000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 18,
+        "cost": "100000000000000000000000000000000000000000000000000000000",
+        "baseMultNum": "3600000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 19,
+        "cost": "10000000000000000000000000000000000000000000000000000000000000",
+        "baseMultNum": "11000000",
+        "baseMultDen": "1"
+      },
+      {
+        "level": 20,
+        "cost": "100000000000000000000000000000000000000000000000000000000000000000",
+        "baseMultNum": "35000000",
+        "baseMultDen": "1"
+      }
+    ],
+    "resonanceLevel": [
+      {
+        "level": 0,
+        "cost": "0",
+        "multNum": "1",
+        "multDen": "1",
+        "era": "starter"
+      },
+      {
+        "level": 1,
+        "cost": "500",
+        "multNum": "3",
+        "multDen": "2",
+        "era": "early"
+      },
+      {
+        "level": 2,
+        "cost": "5000",
+        "multNum": "5",
+        "multDen": "2",
+        "era": "early"
+      },
+      {
+        "level": 3,
+        "cost": "50000",
+        "multNum": "5",
+        "multDen": "1",
+        "era": "early"
+      },
+      {
+        "level": 4,
+        "cost": "500000",
+        "multNum": "12",
+        "multDen": "1",
+        "era": "early"
+      },
+      {
+        "level": 5,
+        "cost": "5000000",
+        "multNum": "30",
+        "multDen": "1",
+        "era": "mid"
+      },
+      {
+        "level": 6,
+        "cost": "60000000",
+        "multNum": "80",
+        "multDen": "1",
+        "era": "mid"
+      },
+      {
+        "level": 7,
+        "cost": "800000000",
+        "multNum": "230",
+        "multDen": "1",
+        "era": "mid"
+      },
+      {
+        "level": 8,
+        "cost": "12000000000",
+        "multNum": "700",
+        "multDen": "1",
+        "era": "mid"
+      },
+      {
+        "level": 9,
+        "cost": "200000000000",
+        "multNum": "2200",
+        "multDen": "1",
+        "era": "mid"
+      },
+      {
+        "level": 10,
+        "cost": "4000000000000",
+        "multNum": "8000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 11,
+        "cost": "85000000000000",
+        "multNum": "120000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 12,
+        "cost": "1800000000000000",
+        "multNum": "1700000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 13,
+        "cost": "38000000000000000",
+        "multNum": "25000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 14,
+        "cost": "800000000000000000",
+        "multNum": "370000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 15,
+        "cost": "17000000000000000000",
+        "multNum": "5500000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 16,
+        "cost": "360000000000000000000",
+        "multNum": "81000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 17,
+        "cost": "7500000000000000000000",
+        "multNum": "1200000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 18,
+        "cost": "160000000000000000000000",
+        "multNum": "17000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 19,
+        "cost": "3400000000000000000000000",
+        "multNum": "260000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 20,
+        "cost": "71000000000000000000000000",
+        "multNum": "3800000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 21,
+        "cost": "1500000000000000000000000000",
+        "multNum": "56000000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 22,
+        "cost": "32000000000000000000000000000",
+        "multNum": "820000000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 23,
+        "cost": "670000000000000000000000000000",
+        "multNum": "12000000000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 24,
+        "cost": "14000000000000000000000000000000",
+        "multNum": "180000000000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 25,
+        "cost": "300000000000000000000000000000000",
+        "multNum": "2600000000000000000000",
+        "multDen": "1",
+        "era": "pre_dc"
+      },
+      {
+        "level": 26,
+        "cost": "25000000000000000000000000000000000",
+        "multNum": "6000000000000000000000",
+        "multDen": "1",
+        "era": "post_dc"
+      },
+      {
+        "level": 27,
+        "cost": "6000000000000000000000000000000000000",
+        "multNum": "18000000000000000000000",
+        "multDen": "1",
+        "era": "post_dc"
+      },
+      {
+        "level": 28,
+        "cost": "93000000000000000000000000000000000000",
+        "multNum": "110000000000000000000000",
+        "multDen": "1",
+        "era": "post_dc"
+      },
+      {
+        "level": 29,
+        "cost": "1400000000000000000000000000000000000000",
+        "multNum": "710000000000000000000000",
+        "multDen": "1",
+        "era": "post_dc"
+      },
+      {
+        "level": 30,
+        "cost": "23000000000000000000000000000000000000000",
+        "multNum": "4500000000000000000000000",
+        "multDen": "1",
+        "era": "post_dc"
+      },
+      {
+        "level": 31,
+        "cost": "350000000000000000000000000000000000000000",
+        "multNum": "28000000000000000000000000",
+        "multDen": "1",
+        "era": "post_dc"
+      },
+      {
+        "level": 32,
+        "cost": "250000000000000000000000000000000000000000000",
+        "multNum": "110000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 33,
+        "cost": "4200000000000000000000000000000000000000000000",
+        "multNum": "890000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 34,
+        "cost": "71000000000000000000000000000000000000000000000",
+        "multNum": "7100000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 35,
+        "cost": "1200000000000000000000000000000000000000000000000",
+        "multNum": "57000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 36,
+        "cost": "20000000000000000000000000000000000000000000000000",
+        "multNum": "460000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 37,
+        "cost": "340000000000000000000000000000000000000000000000000",
+        "multNum": "3700000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 38,
+        "cost": "5700000000000000000000000000000000000000000000000000",
+        "multNum": "30000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 39,
+        "cost": "96000000000000000000000000000000000000000000000000000",
+        "multNum": "240000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 40,
+        "cost": "1600000000000000000000000000000000000000000000000000000",
+        "multNum": "1900000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 41,
+        "cost": "27000000000000000000000000000000000000000000000000000000",
+        "multNum": "16000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 42,
+        "cost": "460000000000000000000000000000000000000000000000000000000",
+        "multNum": "130000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 43,
+        "cost": "7800000000000000000000000000000000000000000000000000000000",
+        "multNum": "1000000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 44,
+        "cost": "130000000000000000000000000000000000000000000000000000000000",
+        "multNum": "8100000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_td"
+      },
+      {
+        "level": 45,
+        "cost": "2200000000000000000000000000000000000000000000000000000000000",
+        "multNum": "65000000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "pre_vg"
+      },
+      {
+        "level": 46,
+        "cost": "37000000000000000000000000000000000000000000000000000000000000",
+        "multNum": "520000000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "pre_vg"
+      },
+      {
+        "level": 47,
+        "cost": "630000000000000000000000000000000000000000000000000000000000000",
+        "multNum": "4200000000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "pre_vg"
+      },
+      {
+        "level": 48,
+        "cost": "11000000000000000000000000000000000000000000000000000000000000000",
+        "multNum": "34000000000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_vg"
+      },
+      {
+        "level": 49,
+        "cost": "180000000000000000000000000000000000000000000000000000000000000000",
+        "multNum": "270000000000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "post_vg"
+      },
+      {
+        "level": 50,
+        "cost": "3000000000000000000000000000000000000000000000000000000000000000000",
+        "multNum": "2200000000000000000000000000000000000000000",
+        "multDen": "1",
+        "era": "scientific"
+      }
+    ],
+    "postDcUnlocks": {
+      "dual_mutation_zone": {
+        "nameFr": "Zone de Double Mutation",
+        "unlockCost": "1000000000000000000000000000000000",
+        "extraIncubatorSlots": 1,
+        "zone2GalaxyBonusBps": 250,
+        "zone2VoidBonusBps": 150,
+        "crossResonanceMinMutations": 2,
+        "crossResonanceBaseMultNum": 10,
+        "crossResonanceBaseMultDen": 1,
+        "crossResonanceGalaxyExtraMultNum": 2,
+        "crossResonanceGalaxyExtraMultDen": 1,
+        "crossResonanceVoidExtraMultNum": 3,
+        "crossResonanceVoidExtraMultDen": 1
+      },
+      "trait_stabilizer": {
+        "nameFr": "Stabilisateur de Traits",
+        "unlockCost": "100000000000000000000000000000000000",
+        "guaranteePct": 100,
+        "stabilizedLineageCriteria": {
+          "minGeneration": 2,
+          "requireTwoMutationsOrTitanic": true
+        },
+        "tiers": [
+          {
+            "tier": 1,
+            "cost": "100000000000000000000000000000000000",
+            "lineageMultNum": "25",
+            "lineageMultDen": "1",
+            "fusionFeeSecondsOfIncome": 30,
+            "fusionMinFee": "10000000000000000000000000000000000"
+          },
+          {
+            "tier": 2,
+            "cost": "2000000000000000000000000000000000000000",
+            "lineageMultNum": "80",
+            "lineageMultDen": "1",
+            "fusionFeeSecondsOfIncome": 25,
+            "fusionMinFee": "10000000000000000000000000000000000000"
+          },
+          {
+            "tier": 3,
+            "cost": "2000000000000000000000000000000000000000000000",
+            "lineageMultNum": "250",
+            "lineageMultDen": "1",
+            "fusionFeeSecondsOfIncome": 20,
+            "fusionMinFee": "10000000000000000000000000000000000000000000"
+          },
+          {
+            "tier": 4,
+            "cost": "2000000000000000000000000000000000000000000000000000",
+            "lineageMultNum": "800",
+            "lineageMultDen": "1",
+            "fusionFeeSecondsOfIncome": 16,
+            "fusionMinFee": "10000000000000000000000000000000000000000000000000"
+          },
+          {
+            "tier": 5,
+            "cost": "2000000000000000000000000000000000000000000000000000000000",
+            "lineageMultNum": "2500",
+            "lineageMultDen": "1",
+            "fusionFeeSecondsOfIncome": 12,
+            "fusionMinFee": "10000000000000000000000000000000000000000000000000000000"
+          },
+          {
+            "tier": 6,
+            "cost": "2000000000000000000000000000000000000000000000000000000000000000",
+            "lineageMultNum": "8000",
+            "lineageMultDen": "1",
+            "fusionFeeSecondsOfIncome": 10,
+            "fusionMinFee": "10000000000000000000000000000000000000000000000000000000000000"
+          }
+        ]
+      },
+      "dual_climate_incubator": {
+        "nameFr": "Incubateur Bi-Climat",
+        "unlockCost": "1000000000000000000000000000000000000000000",
+        "unlocksWeather": "boreal",
+        "hybridT2MultNum": 40,
+        "hybridT2MultDen": 1,
+        "hybridT2BorealSynergyMultNum": 2,
+        "hybridT2BorealSynergyMultDen": 1,
+        "conductiveT1MultNum": 25,
+        "conductiveT1MultDen": 1,
+        "conductiveT2ExtraMultNum": 15,
+        "conductiveT2ExtraMultDen": 10,
+        "arcGlobalMultStormNum": 3,
+        "arcGlobalMultStormDen": 1,
+        "arcGlobalMultBorealNum": 5,
+        "arcGlobalMultBorealDen": 1
+      }
+    }
+  }
+}
