@@ -161,50 +161,25 @@ end
 
 -- Ajoute des yeux expressifs protégés (`PreserveFace = true`), toujours face à -Z
 local function addExpressiveFace(head: Part, headCenter: Vector3, eyeSpreadX: number, eyeYOffset: number, eyeZOffset: number, eyeSize: number, eyeColor: Color3, pupilRingColor: Color3?)
-	local parent = head.Parent :: Instance
-	for _, side in ipairs({ { -1, "Left" }, { 1, "Right" } }) do
-		local sx = side[1] :: number
-		local suffix = side[2] :: string
-		local eyePos = headCenter + Vector3.new(sx * eyeSpreadX, eyeYOffset, -eyeZOffset)
-
-		if pupilRingColor then
-			makePart({
-				name = "EyeRing" .. suffix,
-				parent = parent,
-				size = Vector3.new(eyeSize * 1.32, eyeSize * 1.42, eyeSize * 0.45),
-				cf = CFrame.new(eyePos + Vector3.new(0, 0, 0.04)),
-				color = pupilRingColor,
-				material = Enum.Material.SmoothPlastic,
-				shape = Enum.PartType.Ball,
-				castShadow = false,
-				preserveFace = true,
-			})
-		end
-
+	local function detail(name: string, cf: CFrame, size: Vector3, color: Color3)
 		makePart({
-			name = "Eye" .. suffix,
-			parent = parent,
-			size = Vector3.new(eyeSize, eyeSize * 1.15, eyeSize * 0.6),
-			cf = CFrame.new(eyePos),
-			color = eyeColor,
-			material = Enum.Material.SmoothPlastic,
-			shape = Enum.PartType.Ball,
-			castShadow = false,
-			preserveFace = true,
+			name = name, parent = head.Parent :: Instance, cf = cf, size = size, color = color,
+			meshType = Enum.MeshType.Sphere, castShadow = false, preserveFace = true,
 		})
-
-		-- Reflet blanc brillant (double reflet lisible même à distance)
-		makePart({
-			name = "EyeHighlight" .. suffix,
-			parent = parent,
-			size = Vector3.new(eyeSize * 0.38, eyeSize * 0.38, eyeSize * 0.3),
-			cf = CFrame.new(eyePos + Vector3.new(-0.08 * eyeSize, 0.22 * eyeSize, -0.24 * eyeSize)),
-			color = Color3.new(1, 1, 1),
-			material = Enum.Material.Neon,
-			shape = Enum.PartType.Ball,
-			castShadow = false,
-			preserveFace = true,
-		})
+	end
+	local round = head:FindFirstChildOfClass("SpecialMesh") ~= nil
+	local ink = pupilRingColor or eyeColor
+	for _, side in {-1, 1} do
+		local suffix = if side < 0 then "Left" else "Right"
+		local eye = CFrame.new(headCenter + Vector3.new(side*eyeSpreadX, eyeYOffset, -eyeZOffset))
+			* CFrame.Angles(0, if round then -side*0.36 else 0, 0)
+		detail("Eye"..suffix, eye, Vector3.new(1.13,1.35,0.65)*eyeSize, ink)
+		detail("EyeHighlight"..suffix, eye*CFrame.new(-0.06,0.075,-eyeSize*0.3), Vector3.new(0.13,0.14,0.075), Color3.new(1,1,1))
+		detail("EyeHighlightSmall"..suffix, eye*CFrame.new(0.06,-0.072,-eyeSize*0.3), Vector3.new(0.058,0.058,0.03), eyeColor:Lerp(Color3.new(1,1,1),0.72))
+		local cheek = eye*CFrame.new(side*0.14,-eyeSize*0.75,if round then 0.1 else -0.02)
+		detail("Cheek"..suffix, cheek, Vector3.new(0.29,0.13,0.11), hex("#FF907E"))
+		local smile = CFrame.new(headCenter + Vector3.new(side*0.07,-0.15,-head.Size.Z*0.5))
+		detail("Smile"..suffix, smile*CFrame.Angles(0,0,side*0.37), Vector3.new(0.18,0.065,0.065), hex("#442535"))
 	end
 end
 
@@ -461,38 +436,40 @@ SPECIES_BUILDERS.braison = function(model, features)
 	}
 end
 
--- 3. PINFLAMME (Hybride T1 flora_ember) : petit pin ambulant aux écailles de bois & pommes de pin incandescentes
+-- 3. PINFLAMME (Hybride T1 flora_ember) : héritage immédiat Brindille (2 grandes feuilles en V) + Braison (pomme de pin braise + flamme)
 SPECIES_BUILDERS.pinflamme = function(model, features)
 	local bark = hex("#8C5E3C")
 	local leaf = hex("#4FBF67")
+	local bud = hex("#A3E65E")
 	local emberRed = hex("#E84A2F")
 	local flameOrg = hex("#FF8A2B")
 	local flameYel = hex("#FFD447")
+	local charcoal = hex("#3D2D30")
 
 	local body = makePart({
 		name = "Body",
 		parent = model,
-		size = Vector3.new(2.6, 2.3, 2.5),
+		size = Vector3.new(2.55, 2.3, 2.45),
 		cf = CFrame.new(0, 1.5, 0),
 		color = bark,
 		meshType = Enum.MeshType.Sphere,
 		mutationTarget = true,
 	})
-	-- Écailles de pomme de pin & rainures de braise
+	-- Écailles de pomme de pin boisée traversées par deux rainures de braises incandescentes (héritage Braison)
 	makePart({
 		name = "PineScaleRing1",
 		parent = features,
-		size = Vector3.new(2.85, 0.55, 2.75),
-		cf = CFrame.new(0, 1.15, 0),
+		size = Vector3.new(2.8, 0.52, 2.7),
+		cf = CFrame.new(0, 1.08, 0),
 		color = bark,
 		meshType = Enum.MeshType.Sphere,
 		mutationTarget = true,
 	})
 	makePart({
-		name = "EmberGroove",
+		name = "EmberGroove1",
 		parent = features,
-		size = Vector3.new(2.55, 0.34, 2.48),
-		cf = CFrame.new(0, 1.62, 0),
+		size = Vector3.new(2.62, 0.3, 2.52),
+		cf = CFrame.new(0, 1.48, 0),
 		color = emberRed,
 		material = Enum.Material.Neon,
 		meshType = Enum.MeshType.Sphere,
@@ -501,13 +478,43 @@ SPECIES_BUILDERS.pinflamme = function(model, features)
 	makePart({
 		name = "PineScaleRing2",
 		parent = features,
-		size = Vector3.new(2.35, 0.55, 2.25),
-		cf = CFrame.new(0, 2.02, 0),
+		size = Vector3.new(2.45, 0.48, 2.35),
+		cf = CFrame.new(0, 1.88, 0),
 		color = bark,
 		meshType = Enum.MeshType.Sphere,
 		mutationTarget = true,
 	})
-	-- Pieds robustes
+	makePart({
+		name = "EmberGroove2",
+		parent = features,
+		size = Vector3.new(2.15, 0.24, 2.08),
+		cf = CFrame.new(0, 2.18, 0),
+		color = flameOrg,
+		material = Enum.Material.Neon,
+		meshType = Enum.MeshType.Sphere,
+		mutationAccent = true,
+	})
+	-- Cœur de braise frontal (clin d'œil direct au plastron de Braison)
+	makePart({
+		name = "EmberChestPlate",
+		parent = features,
+		size = Vector3.new(1.05, 0.9, 0.55),
+		cf = CFrame.new(0, 1.45, -1.05),
+		color = charcoal,
+		meshType = Enum.MeshType.Sphere,
+		mutationTarget = true,
+	})
+	makePart({
+		name = "EmberChestCore",
+		parent = features,
+		size = Vector3.new(0.55, 0.48, 0.28),
+		cf = CFrame.new(0, 1.48, -1.24),
+		color = flameYel,
+		material = Enum.Material.Neon,
+		meshType = Enum.MeshType.Sphere,
+		mutationAccent = true,
+	})
+	-- Pieds robustes en bois
 	for _, ox in ipairs({ -0.75, 0.75 }) do
 		makePart({
 			name = "Foot",
@@ -519,21 +526,21 @@ SPECIES_BUILDERS.pinflamme = function(model, features)
 			mutationTarget = true,
 		})
 	end
-	-- Collerette de 4 larges feuilles vertes
+	-- Collerette de 4 feuilles vertes de Brindille
 	for i = 0, 3 do
 		local ang = math.rad(i * 90 + 45)
 		local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
 		makePart({
 			name = "CollarLeaf" .. i,
 			parent = features,
-			size = Vector3.new(1.15, 0.22, 0.72),
-			cf = CFrame.lookAt(Vector3.new(0, 2.48, 0) + dir * 1.12, Vector3.new(0, 2.25, 0) + dir * 2.2),
-			color = leaf,
+			size = Vector3.new(1.18, 0.22, 0.72),
+			cf = CFrame.lookAt(Vector3.new(0, 2.46, 0) + dir * 1.1, Vector3.new(0, 2.25, 0) + dir * 2.2),
+			color = if i % 2 == 0 then leaf else bud,
 			meshType = Enum.MeshType.Sphere,
 			mutationAccent = true,
 		})
 	end
-	local headCenter = Vector3.new(0, 2.95, -0.08)
+	local headCenter = Vector3.new(0, 2.98, -0.08)
 	local head = makePart({
 		name = "Head",
 		parent = model,
@@ -545,12 +552,32 @@ SPECIES_BUILDERS.pinflamme = function(model, features)
 	})
 	addExpressiveFace(head, headCenter, 0.44, 0.02, 0.88, 0.34, flameYel, hex("#2A1F1A"))
 
-	-- Panache de flamme vive couronnant la tête
+	-- Deux grandes feuilles vertes en V emblématiques de Brindille encadrant la flamme
+	makePart({
+		name = "BrindilleLeafLeft",
+		parent = features,
+		size = Vector3.new(1.48, 0.24, 0.82),
+		cf = CFrame.new(-0.98, 3.82, -0.04) * CFrame.Angles(0, math.rad(14), math.rad(42)),
+		color = leaf,
+		meshType = Enum.MeshType.Sphere,
+		mutationAccent = true,
+	})
+	makePart({
+		name = "BrindilleLeafRight",
+		parent = features,
+		size = Vector3.new(1.48, 0.24, 0.82),
+		cf = CFrame.new(0.98, 3.82, -0.04) * CFrame.Angles(0, math.rad(-14), math.rad(-42)),
+		color = bud,
+		meshType = Enum.MeshType.Sphere,
+		mutationAccent = true,
+	})
+
+	-- Panache de flamme vive de Braison couronnant le sommet entre les 2 feuilles en V
 	makePart({
 		name = "FlamePlumeBase",
 		parent = features,
-		size = Vector3.new(1.1, 0.95, 1.1),
-		cf = CFrame.new(0, 3.85, -0.05),
+		size = Vector3.new(1.05, 0.92, 1.05),
+		cf = CFrame.new(0, 3.92, -0.05),
 		color = flameOrg,
 		material = Enum.Material.Neon,
 		meshType = Enum.MeshType.Sphere,
@@ -559,8 +586,8 @@ SPECIES_BUILDERS.pinflamme = function(model, features)
 	makeWedge({
 		name = "FlamePlumeTip",
 		parent = features,
-		size = Vector3.new(0.7, 0.95, 0.7),
-		cf = CFrame.new(0, 4.35, -0.05),
+		size = Vector3.new(0.68, 0.95, 0.68),
+		cf = CFrame.new(0, 4.44, -0.05),
 		color = flameYel,
 		material = Enum.Material.Neon,
 		mutationAccent = true,
@@ -580,12 +607,12 @@ SPECIES_BUILDERS.pinflamme = function(model, features)
 	return {
 		body = body,
 		head = head,
-		height = 4.6,
+		height = 4.7,
 		width = 3.2,
 		depth = 3.4,
-		headTopPos = Vector3.new(0, 1.35, 0),
-		hornLeftPos = Vector3.new(-0.9, 0.65, 0),
-		hornRightPos = Vector3.new(0.9, 0.65, 0),
+		headTopPos = Vector3.new(0, 1.4, 0),
+		hornLeftPos = Vector3.new(-0.92, 0.68, 0),
+		hornRightPos = Vector3.new(0.92, 0.68, 0),
 		bodyCenter = Vector3.new(0, 1.65, 0),
 	}
 end
@@ -1606,6 +1633,31 @@ local function formatIncomeShort(coinsPerSecVal: any): string
 	return "+" .. BigInt.formatCompactFloor(bi) .. "/s"
 end
 
+local COMPACT_TAG_SIZE = UDim2.fromOffset(156, 45)
+local DETAIL_TAG_SIZE = UDim2.fromOffset(200, 46)
+
+local function applyBillboardDisplayMode(bb: BillboardGui, detailed: boolean)
+	local label = bb:FindFirstChild("CompactCard")
+	if label and label:IsA("TextLabel") then
+		label.TextSize = if detailed then 20 else 16
+		label.TextColor3 = if detailed then hex("FFE55B") else Color3.new(1, 1, 1)
+	end
+	bb.Size = if detailed then DETAIL_TAG_SIZE else COMPACT_TAG_SIZE
+	bb.MaxDistance = if detailed then 48 else 52
+end
+
+function CreatureVisuals.setBillboardDetailed(model: Model, detailed: boolean)
+	if not model or not model:IsA("Model") then
+		return
+	end
+	local isDetailed = detailed == true
+	model:SetAttribute("BillboardDetailed", isDetailed)
+	local bb = model:FindFirstChild("CreatureTag", true)
+	if bb and bb:IsA("BillboardGui") then
+		applyBillboardDisplayMode(bb, isDetailed)
+	end
+end
+
 function CreatureVisuals.updateBillboard(model: Model, creatureData: any, coinsPerSecStr: string?)
 	local old = model:FindFirstChild("CreatureTag", true)
 	if old then
@@ -1621,142 +1673,50 @@ function CreatureVisuals.updateBillboard(model: Model, creatureData: any, coinsP
 	local speciesId = tostring(creatureData.speciesId or model:GetAttribute("SpeciesId") or "brindille")
 	local speciesDef = GameConfig.SPECIES and GameConfig.SPECIES[speciesId]
 	local nameFr = if speciesDef and speciesDef.nameFr then speciesDef.nameFr else speciesId
-	local isConductive = if speciesDef and speciesDef.isConductive then true else false
 	local sizeId = tostring(creatureData.size or model:GetAttribute("Size") or "Normal")
-	local mutations: { string } = creatureData.mutations or {}
-	local gen = tonumber(creatureData.generation) or 1
-	local locked = creatureData.locked == true
+	local isDetailed = model:GetAttribute("BillboardDetailed") == true
+
+	local incSource = coinsPerSecStr or creatureData.coinsPerSec or (speciesDef and speciesDef.baseCoinsPerSec)
+	local incText = formatIncomeShort(incSource)
 
 	local scale = SIZE_SCALES[sizeId] or 1.0
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "CreatureTag"
 	bb.Adornee = adornee
-	bb.Size = UDim2.fromOffset(184, 58)
-	bb.StudsOffsetWorldSpace = Vector3.new(0, 1.55 * scale + 0.65, 0)
-	bb.MaxDistance = 58
+	bb.Size = if isDetailed then DETAIL_TAG_SIZE else COMPACT_TAG_SIZE
+	bb.StudsOffsetWorldSpace = Vector3.new(0, 1.65 * scale + 1.95, 0)
+	bb.SizeOffset = Vector2.new(0, if sizeId == "Titanic" then 0.14 else 0.34)
+	bb.MaxDistance = if isDetailed then 48 else 52
 	bb.AlwaysOnTop = false
 	bb.LightInfluence = 0
 	bb.ResetOnSpawn = false
 	bb.Parent = adornee
 
-	local card = Instance.new("Frame")
-	card.Name = "Card"
-	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = Color3.fromRGB(20, 26, 38)
-	card.BackgroundTransparency = 0.2
-	card.BorderSizePixel = 0
-	card.Parent = bb
+	local compactCard = Instance.new("TextLabel")
+	compactCard.Name = "CompactCard"
+	compactCard.BackgroundTransparency = 1
+	compactCard.Size = UDim2.new(1, 0, 0, 22)
+	compactCard.TextColor3 = Color3.new(1, 1, 1)
+	compactCard.Font = Enum.Font.FredokaOne
+	compactCard.TextSize = 16
+	compactCard.Text = (if speciesDef and speciesDef.isConductive then "⚡ " else "")
+		.. nameFr
+		.. "  ·  Niv. "
+		.. tostring(creatureData.level or 1)
+	compactCard.Visible = true
+	compactCard.Parent = bb
+	local stroke = Instance.new("UIStroke", compactCard)
+	stroke.Color = hex("143250")
+	stroke.Thickness = 2
+	local rate = compactCard:Clone()
+	rate.Name = "Rate"
+	rate.Text = incText
+	rate.Visible = true
+	rate.TextColor3 = hex("A5FF86")
+	rate.Position = UDim2.new(0, 9, 0, 20)
+	rate.Parent = compactCard
 
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = card
-
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 1.5
-	stroke.Color = if isConductive then hex("#FFE14D") else Color3.fromRGB(148, 163, 184)
-	stroke.Transparency = 0.3
-	stroke.Parent = card
-
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 6)
-	pad.PaddingRight = UDim.new(0, 6)
-	pad.PaddingTop = UDim.new(0, 3)
-	pad.PaddingBottom = UDim.new(0, 3)
-	pad.Parent = card
-
-	local layout = Instance.new("UIListLayout")
-	layout.FillDirection = Enum.FillDirection.Vertical
-	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	layout.VerticalAlignment = Enum.VerticalAlignment.Center
-	layout.Padding = UDim.new(0, 2)
-	layout.Parent = card
-
-	-- Ligne 1 : Nom FR + indicateur conducteur / cadenas / génération
-	local titleParts = {}
-	if locked then
-		table.insert(titleParts, "🔒")
-	end
-	table.insert(titleParts, nameFr)
-	if isConductive then
-		table.insert(titleParts, "⚡")
-	end
-	if gen > 1 then
-		table.insert(titleParts, "G" .. tostring(gen))
-	end
-
-	local title = Instance.new("TextLabel")
-	title.Name = "NameLabel"
-	title.Size = UDim2.new(1, 0, 0, 18)
-	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBold
-	title.Text = table.concat(titleParts, " ")
-	title.TextColor3 = Color3.fromRGB(248, 250, 252)
-	title.TextScaled = true
-	title.Parent = card
-
-	-- Ligne 2 : Badges mutations + badge taille (si non Normal) + revenu/s
-	local row2 = Instance.new("Frame")
-	row2.Name = "MetaRow"
-	row2.Size = UDim2.new(1, 0, 0, 22)
-	row2.BackgroundTransparency = 1
-	row2.Parent = card
-
-	local rowLayout = Instance.new("UIListLayout")
-	rowLayout.FillDirection = Enum.FillDirection.Horizontal
-	rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-	rowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	rowLayout.Padding = UDim.new(0, 3)
-	rowLayout.Parent = row2
-
-	if sizeId ~= "Normal" and SIZE_LABELS_FR[sizeId] then
-		local szInfo = SIZE_LABELS_FR[sizeId]
-		local szPill = Instance.new("TextLabel")
-		szPill.Name = "SizeBadge"
-		szPill.Size = UDim2.fromOffset(sizeId == "Titanic" and 54 or 46, 18)
-		szPill.BackgroundColor3 = szInfo.color
-		szPill.BackgroundTransparency = 0.15
-		szPill.Font = Enum.Font.GothamBold
-		szPill.Text = sizeId == "Titanic" and "Titan" or "Mini"
-		szPill.TextColor3 = Color3.fromRGB(18, 24, 38)
-		szPill.TextSize = 11
-		szPill.Parent = row2
-		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 5)
-		c.Parent = szPill
-	end
-
-	for _, mutId in ipairs(mutations) do
-		local meta = MUTATION_META[mutId]
-		if meta then
-			local badge = Instance.new("TextLabel")
-			badge.Name = "Mut_" .. mutId
-			badge.Size = UDim2.fromOffset(18, 18)
-			badge.BackgroundColor3 = meta.color
-			badge.Font = Enum.Font.GothamBold
-			badge.Text = meta.icon
-			badge.TextColor3 = if mutId == "Void" then Color3.fromRGB(245, 235, 255) else Color3.fromRGB(18, 24, 38)
-			badge.TextSize = 12
-			badge.Parent = row2
-			local c = Instance.new("UICorner")
-			c.CornerRadius = UDim.new(1, 0)
-			c.Parent = badge
-		end
-	end
-
-	local incSource = coinsPerSecStr or creatureData.coinsPerSec or (speciesDef and speciesDef.baseCoinsPerSec)
-	local incText = formatIncomeShort(incSource)
-	if incText ~= "" then
-		local incLabel = Instance.new("TextLabel")
-		incLabel.Name = "IncomeLabel"
-		incLabel.Size = UDim2.fromOffset(56, 18)
-		incLabel.BackgroundTransparency = 1
-		incLabel.Font = Enum.Font.GothamSemibold
-		incLabel.Text = incText
-		incLabel.TextColor3 = hex("#FDE68A")
-		incLabel.TextSize = 11
-		incLabel.TextXAlignment = Enum.TextXAlignment.Right
-		incLabel.Parent = row2
-	end
+	applyBillboardDisplayMode(bb, isDetailed)
 end
 
 ----------------------------------------------------------------------
@@ -1787,6 +1747,19 @@ local function restoreOriginalMaterials(model: Model)
 	end
 end
 
+function CreatureVisuals.getDominantMutation(mutations: { string }?): string?
+	if not mutations then
+		return nil
+	end
+	for i = #GameConfig.MUTATION_ORDER, 1, -1 do
+		local id = GameConfig.MUTATION_ORDER[i]
+		if table.find(mutations, id) then
+			return id
+		end
+	end
+	return nil
+end
+
 function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string }, reducedMotion: boolean?)
 	local isReduced = reducedMotion == true
 
@@ -1800,7 +1773,16 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 	end
 	-- Nettoie tout ParticleEmitter de mutation residuel sur les attachments
 	for _, desc in ipairs(model:GetDescendants()) do
-		if desc:IsA("ParticleEmitter") and (desc.Name == "FrozenFlakes" or desc.Name == "GalaxyDust" or desc.Name == "VoidOrbs" or desc.Name == "ElectricSparks" or desc.Name == "GoldenSparkles") then
+		if
+			desc:IsA("ParticleEmitter")
+			and (
+				desc.Name == "FrozenFlakes"
+				or desc.Name == "GalaxyDust"
+				or desc.Name == "VoidOrbs"
+				or desc.Name == "ElectricSparks"
+				or desc.Name == "GoldenSparkles"
+			)
+		then
 			desc:Destroy()
 		end
 	end
@@ -1818,6 +1800,9 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 		end
 	end
 
+	local dominantSurface = if count > 0 then CreatureVisuals.getDominantMutation(mutations) else nil
+	model:SetAttribute("SurfaceMutation", dominantSurface)
+	model:SetAttribute("HasGalaxy", has.Galaxy == true)
 	if count == 0 then
 		return
 	end
@@ -1832,18 +1817,9 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 	local sizeId = tostring(model:GetAttribute("Size") or "Normal")
 	local scale = SIZE_SCALES[sizeId] or 1.0
 
-	-- 1. Canal Surface principale : priorité Void > Galaxy > Golden > Frozen
-	local dominantSurface: string? = nil
-	if has.Void then
-		dominantSurface = "Void"
-	elseif has.Galaxy then
-		dominantSurface = "Galaxy"
-	elseif has.Golden then
-		dominantSurface = "Golden"
-	elseif has.Frozen then
-		dominantSurface = "Frozen"
-	end
-
+	local bounds = model:GetAttribute("VisualSize") :: Vector3
+	local height = bounds.Y
+	local origin = rootPart.CFrame
 	for _, desc in ipairs(model:GetDescendants()) do
 		if desc:IsA("BasePart") then
 			local preserveFace = desc:GetAttribute("PreserveFace") == true
@@ -1884,6 +1860,10 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 					elseif isAccent then
 						desc.Color = hex("#A66BFF")
 					end
+				elseif dominantSurface == "Electric" then
+					if isTarget or isAccent then
+						desc.Color = if isAccent then hex("#FFE927") else hex("#0789FA")
+					end
 				elseif dominantSurface == "Golden" then
 					if isTarget then
 						desc.Color = hex("#F5C542")
@@ -1899,6 +1879,8 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 						desc.Color = desc.Color:Lerp(hex("#8CE4FF"), 0.58)
 						desc.Material = Enum.Material.Ice
 						desc.Reflectance = 0.14
+					elseif isAccent then
+						desc.Color = desc.Color:Lerp(hex("#8CE4FF"), 0.28)
 					end
 				end
 			end
@@ -1944,11 +1926,12 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 
 	-- GOLDEN : couronne-étoile dorée flottante au-dessus de HeadAttachment
 	if has.Golden and headAtt then
-		local crownCenter = headAtt.WorldPosition + Vector3.new(0, 0.45 * scale, 0)
+		local top = height + (if model:GetAttribute("SpeciesId")=="pinflamme" then 0.58*scale else 0)
+		local crownCenter = rootPart.Position + Vector3.new(0, top + 0.12 * scale, 0)
 		local crownRing = makePart({
 			name = "GoldenCrownRing",
 			parent = mutFolder,
-			size = Vector3.new(0.88 * scale, 0.14 * scale, 0.88 * scale),
+			size = Vector3.new(1.18 * scale, 0.32 * scale, 1.18 * scale),
 			cf = CFrame.new(crownCenter),
 			color = hex("#F5C542"),
 			material = Enum.Material.Metal,
@@ -1956,20 +1939,24 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 			meshType = Enum.MeshType.Sphere,
 			castShadow = false,
 		})
-		makePart({
-			name = "GoldenCrownStar",
-			parent = mutFolder,
-			size = Vector3.new(0.32 * scale, 0.32 * scale, 0.32 * scale),
-			cf = CFrame.new(crownCenter + Vector3.new(0, 0.24 * scale, 0)) * CFrame.Angles(math.rad(45), math.rad(45), 0),
-			color = hex("#FFF2B2"),
-			material = Enum.Material.Neon,
-			castShadow = false,
-		})
+		for i = -1, 1 do
+			local tip = if i == 0 then 0.4 else 0.31
+			makePart({
+				name = "GoldenCrownStar",
+				parent = mutFolder,
+				size = Vector3.new(tip, tip, tip) * scale,
+				cf = origin * CFrame.new(i * 0.42 * scale, top + 0.29 * scale, 0) * CFrame.Angles(0, 0, math.pi / 4),
+				color = if i == 0 then hex("#FFBA10") else hex("#FFF082"),
+				material = Enum.Material.Neon,
+				castShadow = false,
+			})
+		end
 		if ratePerEmitter > 0 then
 			local pe = Instance.new("ParticleEmitter")
 			pe.Name = "GoldenSparkles"
 			pe.Color = ColorSequence.new(hex("#FFF2B2"), hex("#F5C542"))
-			pe.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16 * scale), NumberSequenceKeypoint.new(1, 0) })
+			pe.Size =
+				NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.16 * scale), NumberSequenceKeypoint.new(1, 0) })
 			pe.Lifetime = NumberRange.new(0.9, 1.3)
 			pe.Rate = ratePerEmitter
 			pe.Speed = NumberRange.new(0.8, 1.6)
@@ -1979,37 +1966,28 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 		end
 	end
 
-	-- FROZEN : cristaux de glace aux pieds (RootAttachment) et bas-épaules
 	if has.Frozen then
-		local basePos = if rootAtt then rootAtt.WorldPosition else rootPart.Position
-		for i = 0, 3 do
-			local ang = math.rad(i * 90 + 30)
-			local dist = 1.25 * scale
-			local pos = basePos + Vector3.new(math.cos(ang) * dist, 0.35 * scale, math.sin(ang) * dist)
-			makeWedge({
-				name = "FrozenFootCrystal" .. i,
-				parent = mutFolder,
-				size = Vector3.new(0.28 * scale, 0.72 * scale, 0.35 * scale),
-				cf = CFrame.lookAt(pos, basePos + Vector3.new(0, 0.2 * scale, 0)) * CFrame.Angles(math.rad(-18), 0, 0),
-				color = hex("#6FD8FF"),
-				material = Enum.Material.Ice,
-				transparency = 0.18,
-			})
-		end
-		if bodyAtt then
-			local bPos = bodyAtt.WorldPosition
-			for _, sx in ipairs({ -1, 1 }) do
+		local function crystal(cf: CFrame, length: number, width: number)
+			for _, side in { -1, 1 } do
 				makeWedge({
-					name = "FrozenShoulderCrystal" .. (sx < 0 and "L" or "R"),
+					name = "FrozenFootCrystal",
 					parent = mutFolder,
-					size = Vector3.new(0.24 * scale, 0.62 * scale, 0.32 * scale),
-					cf = CFrame.new(bPos + Vector3.new(sx * 1.15 * scale, 0.18 * scale, 0.12 * scale))
-						* CFrame.Angles(0, 0, math.rad(-sx * 36)),
-					color = hex("#EDF8FF"),
+					size = Vector3.new(width * 1.25, length, width) * scale,
+					cf = cf
+						* CFrame.new(side * width * scale / 2, length * scale / 2, 0)
+						* CFrame.Angles(0, -side * math.pi / 2, 0),
+					color = if side < 0 then hex("#269BE6") else hex("#88EDFF"),
 					material = Enum.Material.Ice,
-					transparency = 0.15,
+					transparency = 0.06,
 				})
 			end
+		end
+		for _, side in { -1, 1 } do
+			local foot = origin * CFrame.new(side * bounds.X * 0.36, 0, -0.1 * bounds.Z)
+			crystal(foot * CFrame.Angles(0, 0, -side * 0.22), 1.09, 0.34)
+			crystal(foot * CFrame.Angles(0, 0, -side * 0.86), 0.94, 0.26)
+			local wing = origin * CFrame.new(side * bounds.X * 0.23, height * 0.21, 0.09 * bounds.Z)
+			crystal(wing * CFrame.Angles(0, 0, -side * 0.69), 1.83, 0.38)
 		end
 		if ratePerEmitter > 0 and rootAtt then
 			local frozenEmitterPart = makePart({
@@ -2034,14 +2012,15 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 		end
 	end
 
-	-- ELECTRIC : anneaux/étincelles aux cornes + mini-arc Beam entre HornLeft et HornRight
+	-- Les deux éclairs restent visibles en ViewportFrame, qui ne rend pas les Beam.
 	if has.Electric and hornL and hornR then
-		for idx, att in ipairs({ hornL, hornR }) do
+		for idx, side in { -1, 1 } do
+			local arcBase = origin * CFrame.new(side * bounds.X * 0.52, height * 0.54, 0)
 			local ring = makePart({
 				name = "ElectricHornCoil" .. idx,
 				parent = mutFolder,
-				size = Vector3.new(0.44 * scale, 0.12 * scale, 0.44 * scale),
-				cf = CFrame.new(att.WorldPosition),
+				size = Vector3.new(0.46 * scale, 0.14 * scale, 0.46 * scale),
+				cf = arcBase,
 				color = hex("#FFE14D"),
 				material = Enum.Material.Neon,
 				meshType = Enum.MeshType.Sphere,
@@ -2059,6 +2038,25 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 				pe.LightEmission = 1
 				pe.Parent = ring
 			end
+			local points = {
+				Vector3.new(0, 0, 0),
+				Vector3.new(side * 0.64, 0.86, 0),
+				Vector3.new(side * 0.13, 0.73, 0),
+				Vector3.new(side * 0.64, 1.46, 0),
+			}
+			for i = 1, 3 do
+				local a = arcBase:PointToWorldSpace(points[i] * scale)
+				local b = arcBase:PointToWorldSpace(points[i + 1] * scale)
+				makePart({
+					name = "ElectricZigzag" .. ((idx - 1) * 3 + i),
+					parent = mutFolder,
+					size = Vector3.new(0.14 * scale, 0.21 * scale, (a - b).Magnitude + 0.1 * scale),
+					cf = CFrame.lookAt((a + b) * 0.5, b),
+					color = if i == 2 then hex("#12A8FF") else hex("#FFCE00"),
+					material = Enum.Material.Neon,
+					castShadow = false,
+				})
+			end
 		end
 
 		local arc = Instance.new("Beam")
@@ -2072,43 +2070,57 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 		arc.CurveSize1 = -0.45 * scale
 		arc.FaceCamera = true
 		arc.LightEmission = 1
-		arc.Transparency = NumberSequence.new(0.15)
+		arc.Transparency = NumberSequence.new(0.62)
 		arc.TextureSpeed = if isReduced then 0 else 2.2
 		arc.Parent = mutFolder
 	end
 
-	-- GALAXY : halo nébuleux orbital incliné + 3 mini-étoiles autour du haut du corps
 	if has.Galaxy and bodyAtt then
-		local center = bodyAtt.WorldPosition + Vector3.new(0, 0.55 * scale, 0)
-		local ringCf = CFrame.new(center) * CFrame.Angles(math.rad(22), 0, math.rad(-14))
-		local ringRadius = 1.65 * scale
-		-- 8 segments lumineux formant un anneau creux (ne masque pas le corps ni le visage)
-		for i = 0, 7 do
-			local a = math.rad(i * 45)
-			local localPos = Vector3.new(math.cos(a) * ringRadius, 0, math.sin(a) * ringRadius)
+		local core = origin * CFrame.new(0, height * 0.255, -bounds.Z * 0.46)
+		local radius = math.min(0.108 * height, 0.175 * bounds.X)
+		local function disc(name: string, diameter: number, offset: number, color: string, material: Enum.Material)
 			makePart({
-				name = "GalaxyOrbitalSeg" .. i,
+				name = name,
 				parent = mutFolder,
-				size = Vector3.new(0.12 * scale, 0.1 * scale, 0.72 * scale),
-				cf = ringCf * CFrame.new(localPos) * CFrame.Angles(0, -a, 0),
-				color = if i % 2 == 0 then hex("#A66BFF") else hex("#FF8CE0"),
-				material = Enum.Material.Neon,
-				transparency = 0.25,
+				cf = core * CFrame.new(0, 0, offset * radius),
+				size = Vector3.new(diameter, diameter, 0.28) * radius,
+				color = hex(color),
+				material = material,
+				meshType = Enum.MeshType.Sphere,
 				castShadow = false,
 			})
 		end
-		-- 3 mini-étoiles dorées sur l'orbite
-		for i = 0, 2 do
-			local a = math.rad(i * 120 + 20)
-			local starPos = (ringCf * CFrame.new(math.cos(a) * ringRadius, 0.08 * scale, math.sin(a) * ringRadius)).Position
+		disc("GalaxyCorona", 2.4, 0, "#953BFF", Enum.Material.Neon)
+		disc("GalaxyHorizon", 2.12, -0.05, "#FFAFDA", Enum.Material.Neon)
+		disc("GalaxyCore", 1.76, -0.11, "#060219", Enum.Material.SmoothPlastic)
+		local orbit = core * CFrame.Angles(-0.075, 0, -0.24)
+		mutFolder:SetAttribute("OrbitPivot", origin:ToObjectSpace(orbit))
+		for i = 0, 15 do
+			local a = math.pi * i / 8
+			local cf = orbit
+				* CFrame.new(1.87 * math.cos(a) * radius, 0, 1.87 * math.sin(a) * radius)
+				* CFrame.Angles(0, -a, 0)
+			makePart({
+				name = "GalaxyOrbitalSeg" .. i,
+				parent = mutFolder,
+				size = Vector3.new(0.27, 0.18, 0.8) * radius,
+				cf = cf,
+				color = if i < 8 then hex("#8B4EFF") elseif i < 12 then hex("#FF64B1") else hex("#6FEEFF"),
+				material = Enum.Material.Neon,
+				castShadow = false,
+			})
+		end
+		for i = 0, 3 do
+			local x = (if i % 2 == 0 then -1 else 1) * (0.55 + i * 0.05)
 			makePart({
 				name = "GalaxyStar" .. i,
 				parent = mutFolder,
-				size = Vector3.new(0.24 * scale, 0.24 * scale, 0.24 * scale),
-				cf = CFrame.new(starPos),
-				color = hex("#FDE68A"),
+				size = Vector3.one * (0.21 * scale),
+				cf = origin
+					* CFrame.new(x * bounds.X, (0.32 + i * 0.14) * height, 0)
+					* CFrame.Angles(0, 0, math.pi / 4),
+				color = hex("#FFCB6A"),
 				material = Enum.Material.Neon,
-				shape = Enum.PartType.Ball,
 				castShadow = false,
 			})
 		end
@@ -2135,62 +2147,88 @@ function CreatureVisuals.applyMutationsVisual(model: Model, mutations: { string 
 		end
 	end
 
-	-- VOID : aura sombre annulaire à la base + lueur violette externe + auréole-éclipse derrière la tête (-Z local = +Z derrière le dos)
 	if has.Void then
-		local basePos = if rootAtt then rootAtt.WorldPosition else rootPart.Position
-		-- Anneau sombre au sol + lueur violette externe (rayon contenu pour respecter l'empreinte)
-		makePart({
-			name = "VoidBaseCore",
-			parent = mutFolder,
-			size = Vector3.new(0.08 * scale, 2.55 * scale, 2.55 * scale),
-			cf = CFrame.new(basePos + Vector3.new(0, 0.05 * scale, 0)) * CFrame.Angles(0, 0, math.rad(90)),
-			color = hex("#140B24"),
-			material = Enum.Material.SmoothPlastic,
-			transparency = 0.22,
-			shape = Enum.PartType.Cylinder,
-			castShadow = false,
-		})
-		-- Segments d'anneau violet néon autour de la base
-		local outerR = 1.48 * scale
-		for i = 0, 7 do
-			local a = math.rad(i * 45)
-			local segPos = basePos + Vector3.new(math.cos(a) * outerR, 0.1 * scale, math.sin(a) * outerR)
+		local function eclipse(name: string, cf: CFrame, size: Vector3, color: string, opacity: number)
 			makePart({
-				name = "VoidOuterGlow" .. i,
+				name = name,
 				parent = mutFolder,
-				size = Vector3.new(0.14 * scale, 0.12 * scale, 0.72 * scale),
-				cf = CFrame.new(segPos) * CFrame.Angles(0, -a, 0),
-				color = hex("#A66BFF"),
-				material = Enum.Material.Neon,
-				transparency = 0.18,
+				cf = cf,
+				size = size,
+				color = hex(color),
+				material = if opacity == 1 then Enum.Material.SmoothPlastic else Enum.Material.Neon,
+				transparency = 1 - opacity,
+				meshType = Enum.MeshType.Sphere,
 				castShadow = false,
 			})
 		end
-		-- Auréole-éclipse derrière la tête (offset +Z derrière la créature, jamais devant le visage)
-		if headAtt then
-			local backDir = rootPart.CFrame.LookVector * -1 -- arrière de la créature (+Z local)
-			local haloPos = headAtt.WorldPosition + backDir * (0.95 * scale) - Vector3.new(0, 0.25 * scale, 0)
-			makePart({
-				name = "VoidEclipseDisc",
-				parent = mutFolder,
-				size = Vector3.new(1.15 * scale, 1.15 * scale, 0.1 * scale),
-				cf = CFrame.lookAt(haloPos, haloPos + rootPart.CFrame.LookVector),
-				color = hex("#140B24"),
-				material = Enum.Material.SmoothPlastic,
-				meshType = Enum.MeshType.Sphere,
-				castShadow = false,
-			})
-			makePart({
-				name = "VoidEclipseRim",
-				parent = mutFolder,
-				size = Vector3.new(1.36 * scale, 1.36 * scale, 0.06 * scale),
-				cf = CFrame.lookAt(haloPos + backDir * (0.04 * scale), haloPos + rootPart.CFrame.LookVector),
-				color = hex("#522B7A"),
-				material = Enum.Material.Neon,
-				transparency = 0.12,
-				meshType = Enum.MeshType.Sphere,
-				castShadow = false,
-			})
+		local ring = origin * CFrame.new(0, 0.07 * scale, 0)
+		eclipse("VoidOuterGlow", ring, Vector3.new(3.1, 0.085, 3.1) * scale, "#48EBFF", 0.86)
+		eclipse(
+			"VoidBaseCore",
+			ring * CFrame.new(0, 0.04 * scale, 0),
+			Vector3.new(2.84, 0.09, 2.84) * scale,
+			"#120932",
+			1
+		)
+		local diameter = math.min(4.05 * scale, math.max(bounds.X * 1.26, height * 0.93))
+		local halo = origin * CFrame.new(0, height * 0.54, bounds.Z * 0.37)
+		eclipse("VoidEclipseDisc", halo, Vector3.new(diameter, diameter, 0.13 * scale), "#08061C", 1)
+		eclipse(
+			"VoidEclipseRim",
+			halo * CFrame.new(0, 0, 0.065 * scale),
+			Vector3.new(diameter * 1.05, diameter * 1.05, 0.06 * scale),
+			"#CB66FF",
+			0.98
+		)
+		eclipse(
+			"VoidCorona",
+			halo * CFrame.new(0, 0, 0.09 * scale),
+			Vector3.new(diameter * 1.13, diameter * 1.13, 0.04 * scale),
+			"#367BFF",
+			0.46
+		)
+		local belt = halo * CFrame.Angles(0, 0, 0.32)
+		for i = 0, 11 do
+			local angle = i * math.pi / 6
+			local cf = halo * CFrame.Angles(0, 0, angle) * CFrame.new(0, diameter * 0.555, 0)
+			local f = if i % 3 == 0 then 1.25 else 0.7
+			eclipse(
+				"VoidRay",
+				cf,
+				Vector3.new(0.115, 0.71, 0.105) * scale * f,
+				if i % 3 == 0 then "#FED966" else "#5DB4FF",
+				0.9
+			)
+		end
+		eclipse(
+			"VoidBelt",
+			belt * CFrame.new(0, 0, -0.13 * scale),
+			Vector3.new(diameter * 1.42, 0.11 * scale, 0.13 * scale),
+			"#86F8FF",
+			0.94
+		)
+		eclipse(
+			"VoidBeltGlow",
+			belt * CFrame.new(0, 0, -0.09 * scale),
+			Vector3.new(diameter * 1.52, 0.26 * scale, 0.13 * scale),
+			"#AC71FF",
+			0.62
+		)
+		for _, side in { -1, 1 } do
+			for i = 0, 2 do
+				local dist = math.min(1.87 * scale, diameter * (0.46 + i * 0.047))
+				local cf = origin * CFrame.new(side * dist, height * (0.32 + i * 0.23), 0.17 * bounds.Z)
+				local w = if i == 1 then 0.34 else 0.23
+				makePart({
+					name = "VoidShard",
+					parent = mutFolder,
+					cf = cf * CFrame.Angles(0, 0, math.pi / 4),
+					size = Vector3.new(w, w, w) * scale,
+					color = if i == 1 then hex("#FFBA3E") else hex("#4CEAFF"),
+					material = Enum.Material.Neon,
+					castShadow = false,
+				})
+			end
 		end
 		if ratePerEmitter > 0 and rootAtt then
 			local voidEmitterPart = makePart({
@@ -2219,6 +2257,22 @@ end
 ----------------------------------------------------------------------
 -- Création du modèle complet d'une créature
 ----------------------------------------------------------------------
+
+-- Volumes des GLB en studs pour les accessoires et le cadrage. X et Z restent sous 6,5 en Titanic.
+local meshSizes: { [string]: Vector3 } = {
+	brindille = Vector3.new(1.95, 3.65, 2.4),
+	braison = Vector3.new(2.42, 3.95, 2.7),
+	pinflamme = Vector3.new(2.97, 4.25, 3.9),
+	voltine = Vector3.new(3.24, 3.9, 3.3),
+	givreau = Vector3.new(2.85, 3.35, 3.9),
+	ferroc = Vector3.new(2.7, 4.2, 1.8),
+	lumelle = Vector3.new(3.21, 3.98, 2.99),
+	foudroche = Vector3.new(2.83, 3.8, 3.9),
+	vapeurix = Vector3.new(2.78, 3.8, 3.9),
+	sylvamp = Vector3.new(2.5, 4.3, 1.94),
+	pyrotonnerre = Vector3.new(2.74, 4.9, 3.28),
+	astralys = Vector3.new(3.9, 5.1, 2),
+}
 
 function CreatureVisuals.createCreatureModel(creatureData: any): Model
 	local speciesId = tostring(creatureData.speciesId or "brindille")
@@ -2274,6 +2328,7 @@ function CreatureVisuals.createCreatureModel(creatureData: any): Model
 	local creatureId = tostring(creatureData.id or "")
 	local ownerUserId = tonumber(creatureData.ownerUserId) or 0
 	model:SetAttribute("SpeciesId", speciesId)
+	model:SetAttribute("VisualSize", (meshSizes[speciesId] or meshSizes.brindille)*scale)
 	model:SetAttribute("Size", sizeId)
 	model:SetAttribute("Generation", tonumber(creatureData.generation) or 1)
 	model:SetAttribute("IsConductive", (speciesDef and speciesDef.isConductive == true) or false)
@@ -2326,7 +2381,7 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 
 	local rootPart = Instance.new("Part")
 	rootPart.Name = "RootPart"
-	rootPart.Size = Vector3.new(1.4, 0.2, 1.4)
+	rootPart.Size = Vector3.new(1.6, 0.2, 1.6)
 	rootPart.CFrame = CFrame.new(0, 0, 0)
 	rootPart.Transparency = 1
 	rootPart.Anchored = true
@@ -2337,41 +2392,101 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 	model.PrimaryPart = rootPart
 	makeAttachment("RootAttachment", rootPart, Vector3.new(0, 0, 0))
 
-	local shellColor = hex("#F2EAD3")
+	local shellColor = hex("#F4EDE0")
 	local shellMat = Enum.Material.SmoothPlastic
+	local crackColor = hex("#FFD447")
+	local pawColor = hex("#68C76E")
 	if id == "egg_storm" then
 		shellColor = hex("#2A3347")
+		crackColor = hex("#3AD6FF")
+		pawColor = hex("#FFE14D")
 	elseif id == "egg_abyss" then
 		shellColor = hex("#545B69")
 		shellMat = Enum.Material.Slate
+		crackColor = hex("#FF8CE0")
+		pawColor = hex("#A66BFF")
 	end
 
+	-- Coque héroïque (~2.3 x 2.9 x 2.3, hauteur totale ~3.2 studs)
 	local shell = makePart({
 		name = "Shell",
 		parent = model,
-		size = Vector3.new(1.9, 2.4, 1.9),
-		cf = CFrame.new(0, 1.25, 0),
+		size = Vector3.new(2.3, 2.9, 2.3),
+		cf = CFrame.new(0, 1.5, 0),
 		color = shellColor,
 		material = shellMat,
 		meshType = Enum.MeshType.Sphere,
 	})
 	makeAttachment("BodyAttachment", shell, Vector3.new(0, 0, 0))
 
+	-- Petite fissure lumineuse en silhouette d'œuf fendu sur la face avant (-Z)
+	makePart({
+		name = "EggCrack1",
+		parent = model,
+		size = Vector3.new(0.55, 0.1, 0.12),
+		cf = CFrame.new(-0.22, 1.72, -1.09) * CFrame.Angles(0, math.rad(12), math.rad(28)),
+		color = crackColor,
+		material = Enum.Material.Neon,
+		castShadow = false,
+	})
+	makePart({
+		name = "EggCrack2",
+		parent = model,
+		size = Vector3.new(0.52, 0.1, 0.12),
+		cf = CFrame.new(0.18, 1.66, -1.11) * CFrame.Angles(0, math.rad(-10), math.rad(-32)),
+		color = crackColor,
+		material = Enum.Material.Neon,
+		castShadow = false,
+	})
+	makePart({
+		name = "EggCrack3",
+		parent = model,
+		size = Vector3.new(0.42, 0.09, 0.12),
+		cf = CFrame.new(0.5, 1.78, -1.02) * CFrame.Angles(0, math.rad(-26), math.rad(22)),
+		color = crackColor,
+		material = Enum.Material.Neon,
+		castShadow = false,
+	})
+
+	-- Petite patte / bourgeon animable dépassant sous la coquille quand l'œuf est prêt (masquée par défaut)
+	local peekingPaw = makePart({
+		name = "PeekingPaw",
+		parent = model,
+		size = Vector3.new(0.52, 0.36, 0.62),
+		cf = CFrame.new(0.46, 0.52, -0.84) * CFrame.Angles(0, math.rad(-18), math.rad(10)),
+		color = pawColor,
+		meshType = Enum.MeshType.Sphere,
+		transparency = 1,
+		castShadow = false,
+	})
+	peekingPaw:SetAttribute("OrigTransparency", 0)
+
 	if id == "egg_meadow" then
-		-- Base mousse verte + bande ambre + petite pousse sur le sommet
+		for i, pos in { Vector3.new(-0.45, 1.96, -0.99), Vector3.new(0.23, 2.26, -0.93), Vector3.new(0.56, 1.84, -0.96) } do
+			local size = if i == 2 then 0.57 else 0.34
+			makePart({
+				name = "SeedSpot" .. i,
+				parent = model,
+				size = Vector3.new(size, size, size * 0.6),
+				cf = CFrame.lookAt(pos, Vector3.new(0, 1.5, 0)),
+				color = hex("#45BB72"),
+				meshType = Enum.MeshType.Sphere,
+			})
+		end
+		-- Base mousse verte + veine ambre + pousse fraîche au sommet
 		makePart({
 			name = "MossBase",
 			parent = model,
-			size = Vector3.new(1.98, 0.72, 1.98),
-			cf = CFrame.new(0, 0.65, 0),
+			size = Vector3.new(2.38, 0.88, 2.38),
+			cf = CFrame.new(0, 0.78, 0),
 			color = hex("#4FBF67"),
 			meshType = Enum.MeshType.Sphere,
 		})
 		makePart({
 			name = "EmberVein",
 			parent = model,
-			size = Vector3.new(1.94, 0.24, 1.94),
-			cf = CFrame.new(0, 1.45, 0) * CFrame.Angles(math.rad(12), 0, math.rad(-10)),
+			size = Vector3.new(2.34, 0.26, 2.34),
+			cf = CFrame.new(0, 1.56, 0) * CFrame.Angles(math.rad(12), 0, math.rad(-10)),
 			color = hex("#FF8A2B"),
 			material = Enum.Material.Neon,
 			meshType = Enum.MeshType.Sphere,
@@ -2379,9 +2494,17 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		makePart({
 			name = "SproutLeaf",
 			parent = model,
-			size = Vector3.new(0.75, 0.16, 0.42),
-			cf = CFrame.new(0.28, 2.55, 0) * CFrame.Angles(0, 0, math.rad(28)),
+			size = Vector3.new(0.88, 0.18, 0.48),
+			cf = CFrame.new(0.34, 3.06, 0) * CFrame.Angles(0, 0, math.rad(28)),
 			color = hex("#A3E65E"),
+			meshType = Enum.MeshType.Sphere,
+		})
+		makePart({
+			name = "SproutLeaf2",
+			parent = model,
+			size = Vector3.new(0.76, 0.16, 0.42),
+			cf = CFrame.new(-0.3, 3.02, 0) * CFrame.Angles(0, 0, math.rad(-32)),
+			color = hex("#4FBF67"),
 			meshType = Enum.MeshType.Sphere,
 		})
 	elseif id == "egg_storm" then
@@ -2389,8 +2512,8 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		makePart({
 			name = "CopperBand",
 			parent = model,
-			size = Vector3.new(2.04, 0.3, 2.04),
-			cf = CFrame.new(0, 1.35, 0),
+			size = Vector3.new(2.44, 0.34, 2.44),
+			cf = CFrame.new(0, 1.58, 0),
 			color = hex("#D9843B"),
 			material = Enum.Material.Metal,
 			reflectance = 0.25,
@@ -2399,8 +2522,8 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		makePart({
 			name = "VoltRing",
 			parent = model,
-			size = Vector3.new(1.98, 0.16, 1.98),
-			cf = CFrame.new(0, 1.72, 0) * CFrame.Angles(math.rad(16), 0, math.rad(16)),
+			size = Vector3.new(2.38, 0.18, 2.38),
+			cf = CFrame.new(0, 2.02, 0) * CFrame.Angles(math.rad(16), 0, math.rad(16)),
 			color = hex("#FFE14D"),
 			material = Enum.Material.Neon,
 			meshType = Enum.MeshType.Sphere,
@@ -2410,8 +2533,8 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 			makeWedge({
 				name = "IceShard" .. i,
 				parent = model,
-				size = Vector3.new(0.32, 0.72, 0.4),
-				cf = CFrame.new(math.cos(a) * 0.9, 0.45, math.sin(a) * 0.9) * CFrame.Angles(0, -a, math.rad(18)),
+				size = Vector3.new(0.38, 0.86, 0.48),
+				cf = CFrame.new(math.cos(a) * 1.08, 0.54, math.sin(a) * 1.08) * CFrame.Angles(0, -a, math.rad(18)),
 				color = hex("#6FD8FF"),
 				material = Enum.Material.Ice,
 				transparency = 0.18,
@@ -2422,8 +2545,8 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		makePart({
 			name = "AbyssCore",
 			parent = model,
-			size = Vector3.new(0.85, 0.95, 2.02),
-			cf = CFrame.new(0, 1.3, 0),
+			size = Vector3.new(1.02, 1.14, 2.42),
+			cf = CFrame.new(0, 1.56, 0),
 			color = hex("#A66BFF"),
 			material = Enum.Material.Neon,
 			meshType = Enum.MeshType.Sphere,
@@ -2431,8 +2554,8 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		makePart({
 			name = "CopperRidge",
 			parent = model,
-			size = Vector3.new(2.04, 0.26, 0.34),
-			cf = CFrame.new(0, 1.3, 0) * CFrame.Angles(0, math.rad(45), 0),
+			size = Vector3.new(2.46, 0.3, 0.38),
+			cf = CFrame.new(0, 1.56, 0) * CFrame.Angles(0, math.rad(45), 0),
 			color = hex("#D47A3A"),
 			material = Enum.Material.Metal,
 			reflectance = 0.25,
@@ -2440,8 +2563,8 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		makePart({
 			name = "OrbitalRing",
 			parent = model,
-			size = Vector3.new(2.55, 0.12, 2.55),
-			cf = CFrame.new(0, 1.4, 0) * CFrame.Angles(math.rad(22), 0, math.rad(-18)),
+			size = Vector3.new(2.96, 0.14, 2.96),
+			cf = CFrame.new(0, 1.66, 0) * CFrame.Angles(math.rad(22), 0, math.rad(-18)),
 			color = hex("#FDE68A"),
 			material = Enum.Material.Neon,
 			transparency = 0.25,
@@ -2449,28 +2572,44 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		})
 	end
 
-	-- Halo électrique discret si l'œuf est chargé par un arc conducteur
+	-- Marque de charge électrique directement sur la coque (anneaux + éclairs épousant l'œuf, sans gros panneau)
 	if arcCharged == true then
-		local ringR = 1.35
+		local ringR = 1.38
 		for i = 0, 7 do
 			local a = math.rad(i * 45)
 			makePart({
 				name = "ArcChargeHalo" .. i,
 				parent = model,
-				size = Vector3.new(0.12, 0.12, 0.65),
-				cf = CFrame.new(math.cos(a) * ringR, 1.3, math.sin(a) * ringR) * CFrame.Angles(0, -a, 0),
+				size = Vector3.new(0.11, 0.11, 0.68),
+				cf = CFrame.new(math.cos(a) * ringR, 1.52, math.sin(a) * ringR) * CFrame.Angles(0, -a, math.rad(14)),
 				color = if i % 2 == 0 then hex("#3AD6FF") else hex("#FFE14D"),
 				material = Enum.Material.Neon,
 				castShadow = false,
 			})
 		end
+		-- 3 éclairs néon épousant les flancs de la coque
+		for bIdx = 1, 3 do
+			local ang = math.rad((bIdx - 1) * 120 + 25)
+			local bx = math.cos(ang) * 1.18
+			local bz = math.sin(ang) * 1.18
+			makePart({
+				name = "ArcShellBolt" .. tostring(bIdx),
+				parent = model,
+				size = Vector3.new(0.1, 0.85, 0.1),
+				cf = CFrame.new(bx, 1.65, bz) * CFrame.Angles(math.rad(18), -ang, math.rad(24)),
+				color = if bIdx % 2 == 1 then hex("#FFE14D") else hex("#3AD6FF"),
+				material = Enum.Material.Neon,
+				castShadow = false,
+			})
+		end
 
+		-- Tout petit badge discret décalé sur le côté (ne masque jamais l'œuf)
 		local bb = Instance.new("BillboardGui")
 		bb.Name = "ArcChargedBadge"
 		bb.Adornee = shell
-		bb.Size = UDim2.fromOffset(156, 30)
-		bb.StudsOffsetWorldSpace = Vector3.new(0, 2.0, 0)
-		bb.MaxDistance = 52
+		bb.Size = UDim2.fromOffset(92, 22)
+		bb.StudsOffsetWorldSpace = Vector3.new(1.15, 0.95, 0)
+		bb.MaxDistance = 26
 		bb.LightInfluence = 0
 		bb.Parent = shell
 
@@ -2479,25 +2618,26 @@ function CreatureVisuals.createEggModel(eggId: string, arcCharged: boolean?): Mo
 		lbl.BackgroundColor3 = Color3.fromRGB(16, 26, 46)
 		lbl.BackgroundTransparency = 0.15
 		lbl.Font = Enum.Font.GothamBold
-		lbl.Text = "⚡ Arc chargé : 50 %"
+		lbl.Text = "⚡ Chargé"
 		lbl.TextColor3 = hex("#FFE14D")
-		lbl.TextSize = 13
+		lbl.TextSize = 12
 		lbl.Parent = bb
 
 		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, 8)
+		c.CornerRadius = UDim.new(0, 7)
 		c.Parent = lbl
 		local st = Instance.new("UIStroke")
 		st.Color = hex("#3AD6FF")
-		st.Thickness = 1.5
+		st.Thickness = 1.4
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		st.Parent = lbl
 	end
 
 	-- Hitbox cliquable/tactile généreuse
 	local hitbox = Instance.new("Part")
 	hitbox.Name = "Hitbox"
-	hitbox.Size = Vector3.new(3.2, 3.2, 3.2)
-	hitbox.CFrame = CFrame.new(0, 1.6, 0)
+	hitbox.Size = Vector3.new(3.4, 3.6, 3.4)
+	hitbox.CFrame = CFrame.new(0, 1.8, 0)
 	hitbox.Transparency = 1
 	hitbox.Anchored = true
 	hitbox.CanCollide = false

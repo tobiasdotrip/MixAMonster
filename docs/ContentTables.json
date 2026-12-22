@@ -94,7 +94,7 @@
       "starterIndex": null,
       "codexOrder": 3,
       "description": "Un vif lutin de foudre aux antennes en paratonnerre qui adore capter les orages avec un compagnon conducteur.",
-      "loreHint": "Éclot dans un Œuf d'Orage. Espèce conductrice : placez-en deux près de la couveuse sous un Orage.",
+      "loreHint": "Éclot dans un Œuf d'Orage. Espèce conductrice : placez-en deux près de ton œuf sous un Orage.",
       "visualSignature": "Corps agile jaune électrique et bleu nuit, double antenne en éclair crépitant et queue en bobine lumineuse."
     },
     {
@@ -138,7 +138,7 @@
       "sourceId": "egg_abyss",
       "starterIndex": null,
       "codexOrder": 6,
-      "description": "Une lanterne céleste flottante qui diffuse une brume astrale douce et fait éclore les plantes nocturnes.",
+      "description": "Un papillon de lune qui veille sur une perle de lumière. Ses ailes étoilées battent au rythme de sa respiration.",
       "loreHint": "Éclot dans un Œuf de Nébuleuse. Sa lueur éthérée réveille les essences végétales les plus simples.",
       "visualSignature": "Cloche translucide lavande et indigo, halo d'étoiles en orbite lente et rubans lumineux flottants."
     },
@@ -153,7 +153,7 @@
       "sourceId": "rec_pinflamme",
       "starterIndex": null,
       "codexOrder": 7,
-      "description": "Un conifère miniature au feuillage automnal ardent dont les pommes de pin luisent comme des lanternes.",
+      "description": "Un petit panda roux qui abrite une flamme entre ses oreilles. Il la protège avec ses pattes quand le vent souffle.",
       "loreHint": "Fusion de deux essences de la Clairière : la pousse verte et la braise vive.",
       "visualSignature": "Silhouette conique d'aiguilles émeraude à pointes flamme, pomme de pin dorée au sommet et aura de flammèches."
     },
@@ -371,7 +371,7 @@
         "nameFr": "Électrique",
         "colorHex": "#FFE14D",
         "symbol": "⚡",
-        "incomeMult": { "num": 4, "den": 1 },
+        "incomeMult": { "num": 5, "den": 1 },
         "baseRatePct": 5.0,
         "contextualBonuses": [
           { "condition": "weather_storm_or_boreal", "addPct": 10.0, "resultingPct": 15.0 },
@@ -383,7 +383,7 @@
         "nameFr": "Galaxie",
         "colorHex": "#A66BFF",
         "symbol": "✦",
-        "incomeMult": { "num": 6, "den": 1 },
+        "incomeMult": { "num": 8, "den": 1 },
         "baseRatePct": 2.5,
         "contextualBonuses": [
           { "condition": "weather_blizzard_or_boreal_or_zone2", "addPct": 2.5, "resultingPct": 5.0 }
@@ -394,7 +394,7 @@
         "nameFr": "Néant",
         "colorHex": "#522B7A",
         "symbol": "◉",
-        "incomeMult": { "num": 10, "den": 1 },
+        "incomeMult": { "num": 20, "den": 1 },
         "baseRatePct": 1.0,
         "contextualBonuses": [
           { "condition": "weather_boreal", "addPct": 4.0, "resultingPct": 5.0 }
@@ -491,7 +491,7 @@
         "nameFr": "Orage",
         "colorHex": "#FFE14D",
         "allowsConductiveArc": true,
-        "descriptionFr": "Éclairs actifs : +10 % sur Électrique, et +35 % supplémentaires (total 50 %) si un arc conducteur charge la couveuse.",
+        "descriptionFr": "Éclairs actifs : +10 % sur Électrique, et +35 % supplémentaires (total 50 %) si un arc conducteur charge ton œuf.",
         "mutationBonusesPct": {
           "Electric": 10.0
         },
@@ -534,7 +534,7 @@
       "clueId": "clue_first_hatch",
       "titleFr": "Première éclosion",
       "category": "onboarding",
-      "hintFr": "Approchez-vous de votre couveuse lumineuse pour faire éclore votre premier Œuf de Clairière.",
+      "hintFr": "Choisis un œuf puis touche un socle libre.",
       "unlockCondition": "hatched_count >= 1"
     },
     {
@@ -549,7 +549,7 @@
       "clueId": "clue_arc_electric",
       "titleFr": "L'arc conducteur",
       "category": "signature",
-      "hintFr": "Placez deux monstres conducteurs (Voltine, Ferroc, Foudroche ou Pyrotonnerre) sur deux emplacements voisins autour de la couveuse (≤ 18 studs) pendant un Orage ou via la Balise Météo.",
+      "hintFr": "Place deux monstres ⚡ près de ton œuf pendant un orage.",
       "unlockCondition": "first_fusion_done == true"
     },
     {
@@ -612,14 +612,14 @@
       "step": 0,
       "id": "hatch_starter_1",
       "titleFr": "Éclore le 1er œuf",
-      "hudHintFr": "Touchez la couveuse pour faire éclore votre 1er œuf gratuit.",
-      "guideTarget": "plot_incubator_1",
+      "hudHintFr": "Choisis ton premier œuf et pose-le sur un socle.",
+      "guideTarget": "plot_slots",
       "nonBlocking": true,
       "modalDialog": false,
       "serverSetup": {
         "eggId": "egg_meadow",
         "guaranteedSpecies": "brindille",
-        "placedInIncubator": 1,
+        "quickSlot": 1,
         "initialWaitSeconds": 0
       },
       "completionCondition": "starter_brindille_hatched",
@@ -629,14 +629,14 @@
       "step": 1,
       "id": "hatch_starter_2",
       "titleFr": "Éclore le 2e œuf",
-      "hudHintFr": "Votre 2e œuf gratuit incube déjà : faites-le éclore !",
-      "guideTarget": "plot_incubator_1",
+      "hudHintFr": "Pose le deuxième œuf sur un autre socle.",
+      "guideTarget": "plot_slots",
       "nonBlocking": true,
       "modalDialog": false,
       "serverSetup": {
         "eggId": "egg_meadow",
         "guaranteedSpecies": "braison",
-        "autoLoadOnStep1": true,
+        "quickSlot": 2,
         "initialWaitSeconds": 8
       },
       "completionCondition": "starter_braison_hatched",
@@ -646,7 +646,7 @@
       "step": 2,
       "id": "first_fusion_pinflamme",
       "titleFr": "Première fusion au Laboratoire",
-      "hudHintFr": "Suivez la piste lumineuse vers le Laboratoire pour fusionner Brindille + Braison (Pinflamme garanti).",
+      "hudHintFr": "Prends Brindille et Braison dans le sac puis va au labo.",
       "guideTarget": "central_lab",
       "nonBlocking": true,
       "modalDialog": false,
@@ -680,28 +680,11 @@
     "arcRules": {
       "baseMaxRangeStuds": 18,
       "titanicRangeBonusPerCreatureStuds": 4,
-      "incubatorZoneRadiusStuds": 12,
+      "eggRadiusStuds": 16,
       "requiredWeather": ["storm", "boreal"],
       "chargePersistence": "persists_on_egg_once_charged"
     },
-    "incubators": [
-      {
-        "incubatorIndex": 1,
-        "id": "incubator_1",
-        "nameFr": "Couveuse Principale",
-        "unlockedByDefault": true,
-        "requiresUpgrade": null,
-        "offset": { "x": 0, "y": 0, "z": 0 }
-      },
-      {
-        "incubatorIndex": 2,
-        "id": "incubator_2",
-        "nameFr": "Couveuse Zone 2",
-        "unlockedByDefault": false,
-        "requiresUpgrade": "dualMutationZone",
-        "offset": { "x": 0, "y": 0, "z": -21 }
-      }
-    ],
+    "eggBarSize": 5,
     "landmarks": {
       "spawnPoint": { "x": 0, "y": 0, "z": 21 },
       "plotSign": { "x": 0, "y": 0, "z": 27 },
@@ -713,28 +696,28 @@
         "ring": "inner",
         "unlockedAtStart": true,
         "offset": { "x": -7, "y": 0, "z": 7 },
-        "recommendedRole": "arc_incubator_1"
+        "recommendedRole": "arc_egg"
       },
       {
         "slotIndex": 2,
         "ring": "inner",
         "unlockedAtStart": true,
         "offset": { "x": 7, "y": 0, "z": 7 },
-        "recommendedRole": "arc_incubator_1"
+        "recommendedRole": "arc_egg"
       },
       {
         "slotIndex": 3,
         "ring": "inner",
         "unlockedAtStart": true,
         "offset": { "x": -7, "y": 0, "z": -7 },
-        "recommendedRole": "arc_incubator_1"
+        "recommendedRole": "arc_egg"
       },
       {
         "slotIndex": 4,
         "ring": "inner",
         "unlockedAtStart": true,
         "offset": { "x": 7, "y": 0, "z": -7 },
-        "recommendedRole": "arc_incubator_1"
+        "recommendedRole": "arc_egg"
       },
       {
         "slotIndex": 5,
@@ -769,14 +752,14 @@
         "ring": "outer",
         "unlockedAtStart": false,
         "offset": { "x": -8, "y": 0, "z": -21 },
-        "recommendedRole": "arc_incubator_2"
+        "recommendedRole": "arc_egg"
       },
       {
         "slotIndex": 10,
         "ring": "outer",
         "unlockedAtStart": false,
         "offset": { "x": 8, "y": 0, "z": -21 },
-        "recommendedRole": "arc_incubator_2"
+        "recommendedRole": "arc_egg"
       },
       {
         "slotIndex": 11,

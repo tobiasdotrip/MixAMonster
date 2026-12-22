@@ -116,13 +116,15 @@ GameConfig.OFFLINE_MIN_SECONDS = 60
 
 GameConfig.ARC_MAX_DISTANCE = 18
 GameConfig.ARC_TITANIC_BONUS = 4
-GameConfig.ARC_INCUBATOR_RADIUS = 12
+GameConfig.ARC_EGG_RADIUS = 16
 GameConfig.ARC_PRE_DUAL_CLIMATE_MULT_NUM = 125
 GameConfig.ARC_PRE_DUAL_CLIMATE_MULT_DEN = 100
 
 GameConfig.LINEAGE_LOG_MAX = 200
 GameConfig.STARTING_PLOT_SLOTS = 4
 GameConfig.MAX_PLOT_SLOTS = 12
+GameConfig.EGG_BAR_SIZE = 5
+GameConfig.MAX_CREATURE_LEVEL = 50
 GameConfig.MAX_PLOTS_IN_WORLD = 4
 
 GameConfig.GENERATION_BONUS = table.freeze({
@@ -194,7 +196,7 @@ GameConfig.SPECIES = table.freeze({
 		sourceId = "egg_storm",
 		codexOrder = 3,
 		description = "Un vif lutin de foudre aux antennes en paratonnerre qui adore capter les orages avec un compagnon conducteur.",
-		loreHint = "Éclot dans un Œuf d'Orage. Espèce conductrice : placez-en deux près de la couveuse sous un Orage.",
+		loreHint = "Éclot dans un Œuf d'Orage. Espèce conductrice : placez-en deux près de ton œuf sous un Orage.",
 		primaryColorHex = "#FFE14D",
 		secondaryColorHex = "#3AD6FF",
 		accentColorHex = "#D9843B",
@@ -241,7 +243,7 @@ GameConfig.SPECIES = table.freeze({
 		sourceType = "egg",
 		sourceId = "egg_abyss",
 		codexOrder = 6,
-		description = "Une lanterne céleste flottante qui diffuse une brume astrale douce et fait éclore les plantes nocturnes.",
+		description = "Un papillon de lune qui veille sur une perle de lumière. Ses ailes étoilées battent au rythme de sa respiration.",
 		loreHint = "Éclot dans un Œuf de Nébuleuse. Sa lueur éthérée réveille les essences végétales les plus simples.",
 		primaryColorHex = "#A66BFF",
 		secondaryColorHex = "#FF8CE0",
@@ -257,7 +259,7 @@ GameConfig.SPECIES = table.freeze({
 		sourceType = "recipe",
 		sourceId = "rec_pinflamme",
 		codexOrder = 7,
-		description = "Un conifère miniature au feuillage automnal ardent dont les pommes de pin luisent comme des lanternes.",
+		description = "Un petit panda roux qui abrite une flamme entre ses oreilles. Il la protège avec ses pattes quand le vent souffle.",
 		loreHint = "Fusion de deux essences de la Clairière : la pousse verte et la braise vive.",
 		primaryColorHex = "#8C5E3C",
 		secondaryColorHex = "#4FBF67",
@@ -572,7 +574,7 @@ GameConfig.MUTATIONS = table.freeze({
 		nameFr = "Électrique",
 		colorHex = "#FFE14D",
 		icon = "⚡",
-		multNum = 4,
+		multNum = 5,
 		multDen = 1,
 		baseBps = 500,
 		stormBonusBps = 1000,
@@ -588,7 +590,7 @@ GameConfig.MUTATIONS = table.freeze({
 		nameFr = "Galaxie",
 		colorHex = "#A66BFF",
 		icon = "✨",
-		multNum = 6,
+		multNum = 8,
 		multDen = 1,
 		baseBps = 250,
 		stormBonusBps = 0,
@@ -604,7 +606,7 @@ GameConfig.MUTATIONS = table.freeze({
 		nameFr = "Néant",
 		colorHex = "#522B7A",
 		icon = "◉",
-		multNum = 10,
+		multNum = 20,
 		multDen = 1,
 		baseBps = 100,
 		stormBonusBps = 0,
@@ -701,7 +703,7 @@ GameConfig.WEATHER = table.freeze({
 		id = "storm",
 		nameFr = "Orage",
 		colorHex = "#FFE14D",
-		description = "Éclairs actifs : +10 % sur Électrique, et +35 % supplémentaires (total 50 %) si un arc conducteur charge la couveuse.",
+		description = "Éclairs actifs : +10 % sur Électrique, et +35 % supplémentaires (total 50 %) si un arc conducteur charge ton œuf.",
 		naturalDurationSeconds = 120,
 		allowsConductiveArc = true,
 		beaconAvailable = true,
@@ -753,7 +755,7 @@ GameConfig.CLUES = table.freeze({
 	clue_first_hatch = table.freeze({
 		id = "clue_first_hatch",
 		titleFr = "Première éclosion",
-		textFr = "Approchez-vous de votre couveuse lumineuse pour faire éclore votre premier Œuf de Clairière.",
+		textFr = "Choisis un œuf puis touche un socle libre.",
 		category = "onboarding",
 		targetRecipeId = nil,
 	}),
@@ -767,7 +769,7 @@ GameConfig.CLUES = table.freeze({
 	clue_arc_electric = table.freeze({
 		id = "clue_arc_electric",
 		titleFr = "L'arc conducteur",
-		textFr = "Placez deux monstres conducteurs (Voltine, Ferroc, Foudroche ou Pyrotonnerre) sur deux emplacements voisins autour de la couveuse (≤ 18 studs) pendant un Orage ou via la Balise Météo.",
+		textFr = "Place deux monstres ⚡ près de ton œuf pendant un orage.",
 		category = "signature",
 		targetRecipeId = nil,
 	}),
@@ -827,21 +829,21 @@ GameConfig.TUTORIAL_STEPS = table.freeze({
 		step = 0,
 		id = "hatch_starter_1",
 		titleFr = "Éclore le 1er œuf",
-		hudHintFr = "Touchez la couveuse pour faire éclore votre 1er œuf gratuit.",
-		guideTarget = "plot_incubator_1",
+		hudHintFr = "Choisis ton premier œuf et pose-le sur un socle.",
+		guideTarget = "plot_slots",
 	}),
 	[1] = table.freeze({
 		step = 1,
 		id = "hatch_starter_2",
 		titleFr = "Éclore le 2e œuf",
-		hudHintFr = "Votre 2e œuf gratuit incube déjà : faites-le éclore !",
-		guideTarget = "plot_incubator_1",
+		hudHintFr = "Pose le deuxième œuf sur un autre socle.",
+		guideTarget = "plot_slots",
 	}),
 	[2] = table.freeze({
 		step = 2,
 		id = "first_fusion_pinflamme",
 		titleFr = "Première fusion au Laboratoire",
-		hudHintFr = "Suivez la piste lumineuse vers le Laboratoire pour fusionner Brindille + Braison (Pinflamme garanti).",
+		hudHintFr = "Prends Brindille et Braison dans le sac puis va au labo.",
 		guideTarget = "central_lab",
 	}),
 	[3] = table.freeze({
@@ -854,7 +856,7 @@ GameConfig.TUTORIAL_STEPS = table.freeze({
 })
 
 -- ============================================================================
--- Geometrie terrain : 12 emplacements + 2 couveuses (ContentTables.json)
+-- Geometrie terrain : 12 socles (ContentTables.json)
 -- ============================================================================
 
 GameConfig.PLOT_SLOT_OFFSETS = table.freeze({
@@ -872,10 +874,41 @@ GameConfig.PLOT_SLOT_OFFSETS = table.freeze({
 	[12] = Vector3.new(17, 0, 11),
 })
 
-GameConfig.INCUBATOR_OFFSETS = table.freeze({
-	[1] = Vector3.new(0, 0, 0),
-	[2] = Vector3.new(0, 0, -21),
-})
+function GameConfig.eggOnSlot(profile: any, slot: number)
+	for _, egg in profile.pendingEggs or {} do
+		if egg.slotIndex == slot then
+			return egg
+		end
+	end
+	return nil
+end
+
+function GameConfig.slotFree(profile: any, slot: number): boolean
+	if GameConfig.eggOnSlot(profile, slot) then
+		return false
+	end
+	for _, creature in profile.creatures do
+		if creature.slotIndex == slot then
+			return false
+		end
+	end
+	return true
+end
+
+function GameConfig.freeEggKey(eggs: { any }): number?
+	local taken = {}
+	for _, egg in eggs do
+		if egg.quickSlot then
+			taken[egg.quickSlot] = true
+		end
+	end
+	for key = 1, GameConfig.EGG_BAR_SIZE do
+		if not taken[key] then
+			return key
+		end
+	end
+	return nil
+end
 
 -- ============================================================================
 -- Upgrades & Deblocages Post-Dc (strictement alignes sur EconomyTables.json)
@@ -1075,7 +1108,7 @@ GameConfig.UPGRADES = table.freeze({
 	}),
 	dualClimateIncubator = table.freeze({
 		id = "dualClimateIncubator",
-		nameFr = "Incubateur Bi-Climat",
+		nameFr = "Balise Bi-Climat",
 		unlockCost = "1000000000000000000000000000000000000000000",
 		unlocksWeather = "boreal",
 		hybridT2MultNum = 40,

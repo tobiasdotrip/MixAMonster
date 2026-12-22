@@ -1191,51 +1191,107 @@ def simulate_run(tables: dict, profile: str, seed: int, max_active_hours: int = 
     rng = random.Random(seed)
     state = PlayerState(tables=tables, rng=rng, profile_name=profile)
 
-    # 2 œufs de départ gratuits (tutoriel séquentiel : œuf 1 puis œuf 2)
+    # 2 œufs de départ gratuits réconciliés avec SaveService & HatchFusionService :
+    # - 1er œuf prêt immédiatement à l'arrivée (0 s d'incubation)
+    # - 2e œuf lancé automatiquement pour 8 s après la 1re éclosion
     starter_eggs = list(tables["starterTutorial"]["freeEggs"])
-    eff0 = state.effective_hatch_seconds(starter_eggs[0]["eggId"])
     state.pending_eggs.append(
         PendingEgg(
             egg_id=starter_eggs[0]["eggId"],
             incubator_slot=1,
-            ready_at=eff0,
+            ready_at=0,
             guaranteed_species=starter_eggs[0]["guaranteedSpecies"],
         )
     )
     starter_queue = starter_eggs[1:]
 
     max_active_sec = max_active_hours * 3600
+    # Séparation explicite : délai de décision simulé par action humaine vs attentes d'incubation
+    human_action_delay = 3 if profile == "actif" else (5 if profile == "collectionneur" else 8)
     decision_step = 15 if profile == "actif" else (20 if profile == "collectionneur" else 45)
     session_limit = 1200 if profile == "occasionnel" else 10**9  # 20 min par session pour occasionnel
     offline_gap = 21600 if profile == "occasionnel" else 0       # 6h d'absence -> 4h cap à 50 %
     session_elapsed = 0
 
+    # Suivi séparé des temps : incubation vs décisions simulées vs intervalles entre décisions utiles
+    cumulative_incubation_sec = 0
+    cumulative_decision_delay_sec = 0
+    last_useful_decision_active_sec = 0
+    decision_intervals: List[int] = []
+    intervals_during_storm_egg: List[int] = []
+    intervals_during_abyss_egg: List[int] = []
+    action_counts = {"hatch": 0, "fusion": 0, "buy_egg": 0, "upgrade": 0, "beacon": 0}
+
+    # Temps initial avant le 1er geste humain (lecture de l'écran d'arrivée)
+    state.advance_time(human_action_delay, is_active=True)
+    cumulative_decision_delay_sec += human_action_delay
+    session_elapsed += human_action_delay
+
     while state.active_time_sec < max_active_sec and "1e66" not in state.milestones_active:
+        did_useful_action = False
+        had_storm_egg = any(e.egg_id == "egg_storm" and e.ready_at > state.time_sec for e in state.pending_eggs)
+        had_abyss_egg = any(e.egg_id == "egg_abyss" and e.ready_at > state.time_sec for e in state.pending_eggs)
+
         # 1. Éclore les œufs prêts
         ready = [e for e in state.pending_eggs if e.ready_at <= state.time_sec]
         if ready:
             state.pending_eggs = [e for e in state.pending_eggs if e.ready_at > state.time_sec]
             for e in ready:
                 state.hatch_egg(e)
-            # File des œufs tutoriels gratuits
+                action_counts["hatch"] += 1
+                did_useful_action = True
+            # File des œufs tutoriels gratuits : 8 s exacts comme HatchFusionService.luau
             if starter_queue and len(state.pending_eggs) < state.max_incubators():
                 nxt = starter_queue.pop(0)
-                eff = state.effective_hatch_seconds(nxt["eggId"])
+                starter_2_sec = 8
+                cumulative_incubation_sec += starter_2_sec
                 state.pending_eggs.append(
                     PendingEgg(
                         egg_id=nxt["eggId"],
                         incubator_slot=1,
-                        ready_at=state.time_sec + eff,
+                        ready_at=state.time_sec + starter_2_sec,
                         guaranteed_species=nxt["guaranteedSpecies"],
                     )
                 )
 
-        # 2. Actions joueur
+        # 2. Actions joueur (avec comptage séparé des décisions utiles)
+        prev_beacon_until = state.beacon_until
         _maybe_activate_beacon(state)
-        _try_buy_upgrades(state)
-        _try_best_fusion(state)
-        _buy_next_egg_if_needed(state)
-        _try_buy_upgrades(state)
+        if state.beacon_until != prev_beacon_until:
+            action_counts["beacon"] += 1
+            did_useful_action = True
+        if _try_buy_upgrades(state):
+            action_counts["upgrade"] += 1
+            did_useful_action = True
+        if _try_best_fusion(state):
+            action_counts["fusion"] += 1
+            did_useful_action = True
+        prev_eggs_len = len(state.pending_eggs)
+        if _buy_next_egg_if_needed(state):
+            action_counts["buy_egg"] += 1
+            did_useful_action = True
+            if len(state.pending_eggs) > prev_eggs_len:
+                newest = state.pending_eggs[-1]
+                cumulative_incubation_sec += max(0, newest.ready_at - state.time_sec)
+        if _try_buy_upgrades(state):
+            action_counts["upgrade"] += 1
+            did_useful_action = True
+
+        if did_useful_action:
+            interval = state.active_time_sec - last_useful_decision_active_sec
+            if interval > 0:
+                decision_intervals.append(interval)
+                if had_storm_egg:
+                    intervals_during_storm_egg.append(interval)
+                if had_abyss_egg:
+                    intervals_during_abyss_egg.append(interval)
+            last_useful_decision_active_sec = state.active_time_sec
+            # Petit délai humain de décision séparé de l'attente pure d'incubation
+            if state.active_time_sec < 300:
+                state.advance_time(human_action_delay, is_active=True)
+                cumulative_decision_delay_sec += human_action_delay
+                session_elapsed += human_action_delay
+
         state._check_currency_milestones()
         if "1e66" in state.milestones_active:
             break
@@ -1252,7 +1308,6 @@ def simulate_run(tables: dict, profile: str, seed: int, max_active_hours: int = 
         if not state.pending_eggs:
             wait_up = _next_affordable_upgrade_wait(state)
             if wait_up is not None and wait_up > decision_step:
-                # Limiter le saut pour ne pas rater la météo ou la fin de session occasionnelle
                 candidates_dt = [min(wait_up, 120)]
         dt = max(1, min(candidates_dt))
 
@@ -1275,6 +1330,18 @@ def simulate_run(tables: dict, profile: str, seed: int, max_active_hours: int = 
         "reached_1e66": "1e66" in state.milestones_active,
         "milestones_active_sec": {k: state.milestones_active.get(k) for k in MILESTONE_ORDER},
         "milestones_wall_sec": {k: state.milestones_wall.get(k) for k in MILESTONE_ORDER},
+        "pacing_breakdown": {
+            "starter_egg_1_incubation_sec": 0,
+            "starter_egg_2_incubation_sec": 8,
+            "simulated_decision_delay_per_early_action_sec": human_action_delay,
+            "cumulative_incubation_sec": cumulative_incubation_sec,
+            "cumulative_simulated_decision_delay_sec": cumulative_decision_delay_sec,
+            "median_interval_between_decisions_sec": int(statistics.median(decision_intervals)) if decision_intervals else 0,
+            "p90_interval_between_decisions_sec": percentile_nearest_rank(decision_intervals, 90) or 0,
+            "median_interval_during_25s_storm_egg_sec": int(statistics.median(intervals_during_storm_egg)) if intervals_during_storm_egg else None,
+            "median_interval_during_45s_abyss_egg_sec": int(statistics.median(intervals_during_abyss_egg)) if intervals_during_abyss_egg else None,
+            "action_counts": action_counts,
+        },
         "final_stats": {
             "active_time_sec": state.active_time_sec,
             "wall_time_sec": state.time_sec,
@@ -1512,10 +1579,30 @@ def main() -> int:
                 "wall_max_sec": max(wall_vals) if wall_vals else None,
             }
 
+        storm_ivs = [
+            r["pacing_breakdown"]["median_interval_during_25s_storm_egg_sec"]
+            for r in prof_runs
+            if r["pacing_breakdown"]["median_interval_during_25s_storm_egg_sec"] is not None
+        ]
+        abyss_ivs = [
+            r["pacing_breakdown"]["median_interval_during_45s_abyss_egg_sec"]
+            for r in prof_runs
+            if r["pacing_breakdown"]["median_interval_during_45s_abyss_egg_sec"] is not None
+        ]
+
         summary_by_profile[prof] = {
             "seeds": seeds,
             "all_reached_1e66": all(r["reached_1e66"] for r in prof_runs),
             "milestones": ms_summary,
+            "pacing_summary": {
+                "starter_egg_1_incubation_sec": 0,
+                "starter_egg_2_incubation_sec": 8,
+                "median_decision_interval_sec": int(
+                    statistics.median(r["pacing_breakdown"]["median_interval_between_decisions_sec"] for r in prof_runs)
+                ),
+                "median_interval_during_25s_storm_egg_sec": int(statistics.median(storm_ivs)) if storm_ivs else None,
+                "median_interval_during_45s_abyss_egg_sec": int(statistics.median(abyss_ivs)) if abyss_ivs else None,
+            },
             "avg_discovered_species": round(
                 statistics.mean(r["final_stats"]["discovered_species_count"] for r in prof_runs), 2
             ),
@@ -1529,6 +1616,11 @@ def main() -> int:
 
     output = {
         "tables_path": str(TABLES_PATH),
+        "methodology_note": (
+            "Simulation reconciliee avec le jeu (1er oeuf pret a 0 s, 2e oeuf 8 s apres la 1re eclosion). "
+            "Les temps d'incubation et les delais de decision simules sont suivis separement des durees mesurees en jeu dans Studio. "
+            "Limite assumee : le bot connait les 6 recettes a l'avance et ne mesure pas leur facilite de decouverte par un vrai joueur."
+        ),
         "profiles": profiles,
         "seeds": seeds,
         "edge_cases": edge_cases,

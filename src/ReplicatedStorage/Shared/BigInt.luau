@@ -207,6 +207,10 @@ function BigIntModule.gt(a: BigInt, b: BigInt): boolean
 	return BigIntModule.compare(a, b) > 0
 end
 
+function BigIntModule.lt(a: BigInt, b: BigInt): boolean
+	return BigIntModule.compare(a, b) < 0
+end
+
 function BigIntModule.eq(a: BigInt, b: BigInt): boolean
 	return BigIntModule.compare(a, b) == 0
 end

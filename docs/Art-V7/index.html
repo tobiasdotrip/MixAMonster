@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixAMonster · Éclosions et fusions</title>
+<style>
+*{box-sizing:border-box}body{max-width:1080px;padding:4vw 4vw 8vw;margin:auto;background:#0b0a1c;color:#fff9ef;font:16px/1.5 system-ui}header{font-weight:750;color:#c3aaff;letter-spacing:.13em;font-size:13px}h1{font-size:clamp(28px,5vw,56px);line-height:1.04;margin:16px 0 30px;letter-spacing:-.04em}h2{font-size:24px;margin:42px 0 12px}video,img{width:100%;display:block;border-radius:12px}nav,section{display:flex;flex-wrap:wrap;gap:12px;margin:16px 0}figure{flex:1 1 270px;margin:0}figcaption,p{color:#c4c0dc;margin:7px 0 16px}button{background:#242043;color:#fff;border:1px solid #554f77;border-radius:32px;padding:10px 17px;font:inherit;cursor:pointer}button:hover,button[aria-pressed=true]{background:#ffd264;color:#170b35}button:focus-visible,a:focus-visible{outline:3px solid #8cecfa}#slow{margin-left:auto}a{color:#a1eaff}
+</style>
+<header>MIXAMONSTER　/　V7</header>
+<h1>Éclosions et fusions</h1>
+<video controls playsinline preload="metadata" poster="astralys.jpg" src="revelations.mp4"></video>
+<nav aria-label="Accès aux mutations">
+<button data-start="0">Doré</button><button data-start="2.36">Givré</button><button data-start="4.86">Électrique</button><button data-start="7.62">Galaxie</button><button data-start="10.8">Néant</button>
+<button id="slow" aria-pressed="false">Ralenti ×0,25</button>
+</nav>
+<p>Choisis une mutation pour rejouer la séquence. La vidéo a été enregistrée dans Roblox Studio avec des résultats imposés pour la démo. Le son de la capture a été relevé de 10 dB.</p>
+<h2>La rupture des trois coques</h2>
+<section>
+<figure><a href="clairiere.jpg"><img src="clairiere.jpg" alt="La calotte avec ses deux feuilles se soulève"></a><figcaption>Clairière</figcaption></figure>
+<figure><a href="orage.jpg"><img src="orage.jpg" alt="L’éclair doré se sépare avec les morceaux bleus"></a><figcaption>Orage · <a href="fissure.jpg">Juste avant la rupture</a></figcaption></figure>
+<figure><a href="nebuleuse.jpg"><img src="nebuleuse.jpg" alt="Les fragments violets laissent apparaître le cœur lumineux"></a><figcaption>Nébuleuse</figcaption></figure>
+</section>
+<h2>Les mutations</h2>
+<section>
+<figure><a href="dore.jpg"><img src="dore.jpg" alt="Brindille"></a><figcaption>Doré</figcaption></figure>
+<figure><a href="givre.jpg"><img src="givre.jpg" alt="Givreau"></a><figcaption>Givré</figcaption></figure>
+<figure><a href="electrique.jpg"><img src="electrique.jpg" alt="Pyrotonnerre"></a><figcaption>Électrique</figcaption></figure>
+<figure><a href="galaxie.jpg"><img src="galaxie.jpg" alt="Lumelle"></a><figcaption>Galaxie</figcaption></figure>
+<figure><a href="neant.jpg"><img src="neant.jpg" alt="Astralys"></a><figcaption>Néant · <a href="fusion.jpg">Les parents en orbite</a></figcaption></figure>
+</section>
+<a href="pinflamme.jpg">Voir la première fusion en jeu et le gain net du terrain</a>
+<script>
+const video=document.querySelector('video')
+for(const button of document.querySelectorAll('[data-start]')){
+ button.onclick=()=>{video.currentTime=Number(button.dataset.start);video.play()}
+}
+const slow=document.querySelector('#slow')
+slow.onclick=()=>{
+ video.playbackRate=video.playbackRate===1?0.25:1
+ slow.setAttribute('aria-pressed',String(video.playbackRate<1))
+}
+</script>
+</html>

@@ -205,12 +205,12 @@ NetProtocol.getRF(remotesFolder, NetProtocol.RF.HatchEgg).OnServerInvoke = funct
 	local now = os.time()
 	local plotIndex, effWeather = getPlayerContext(player, now)
 
-	-- Verifier si la couveuse de cet oeuf est actuellement chargee par l'arc conducteur
+	-- Verifier si cet oeuf est actuellement charge par l'arc conducteur
 	local arcForInc = false
 	if plotIndex then
 		for _, egg in ipairs(profile.pendingEggs) do
-			if egg.eggInstanceId == eggInstanceId and egg.placedInIncubator ~= nil then
-				arcForInc = PlotService.isIncubatorArcCharged(plotIndex, egg.placedInIncubator)
+			if egg.eggInstanceId == eggInstanceId and egg.slotIndex ~= nil then
+				arcForInc = PlotService.isIncubatorArcCharged(plotIndex, egg.slotIndex)
 				break
 			end
 		end
@@ -248,11 +248,50 @@ NetProtocol.getRF(remotesFolder, NetProtocol.RF.BuyEgg).OnServerInvoke = functio
 
 	local resp = EconomyService.buyEgg(player.UserId, profile, eggId, reqId, now)
 	if resp.ok then
-		refreshPlotAfterMutation(player, profile, now)
 		pushStateDelta(player, profile, now)
 		if resp.data then
 			resp.data.state = buildExportState(player, profile, now)
 		end
+	end
+	return resp
+end
+
+NetProtocol.getRF(remotesFolder, NetProtocol.RF.PlaceEgg).OnServerInvoke = function(
+	player: Player,
+	eggId: any,
+	slot: any
+)
+	local profile = waitForPlayerProfile(player)
+	if not profile then
+		return { ok = false, code = "ERR_PROFILE_NOT_LOADED" }
+	end
+	if typeof(eggId) ~= "string" then
+		return { ok = false, code = "ERR_INVALID_EGG" }
+	end
+	local now = os.time()
+	local resp = EconomyService.placeEgg(profile, eggId, slot, now)
+	if resp.ok then
+		refreshPlotAfterMutation(player, profile, now)
+		pushStateDelta(player, profile, now)
+		resp.data.state = buildExportState(player, profile, now)
+	end
+	return resp
+end
+
+NetProtocol.getRF(remotesFolder, NetProtocol.RF.LevelUp).OnServerInvoke = function(player:Player,id:any,expected:any)
+	local profile = waitForPlayerProfile(player)
+	if not profile then
+		return { ok = false, code = "ERR_PROFILE_NOT_LOADED" }
+	end
+	if typeof(id) ~= "string" or typeof(expected) ~= "number" then
+		return { ok = false, code = "ERR_CREATURE_NOT_FOUND" }
+	end
+	local now = os.time()
+	local resp = EconomyService.levelUp(profile, id, expected)
+	if resp.ok then
+		refreshPlotAfterMutation(player, profile, now)
+		pushStateDelta(player, profile, now)
+		resp.data.state = buildExportState(player, profile, now)
 	end
 	return resp
 end

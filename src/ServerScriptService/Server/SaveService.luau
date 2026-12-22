@@ -19,6 +19,7 @@ export type CreatureInstance = {
 	mutations: { string },
 	size: string,
 	generation: number,
+	level: number?,
 	parentIds: { string },
 	parentSpecies: { string },
 	locked: boolean,
@@ -32,7 +33,9 @@ export type CreatureInstance = {
 export type PendingEgg = {
 	eggInstanceId: string,
 	eggId: string,
-	placedInIncubator: number?,
+	slotIndex: number?,
+	quickSlot: number?,
+	duration: number?,
 	readyAt: number,
 	guaranteedSpecies: string?,
 	arcChargedSnapshot: boolean?,
@@ -64,6 +67,7 @@ export type PlayerProfile = {
 				mutations: { string },
 				size: string,
 				generation: number,
+	level: number?,
 				createdAt: number,
 			},
 		},
@@ -103,7 +107,7 @@ local DATASTORE_NAME = "MixAMonster_PlayerData_v1"
 local KEY_PREFIX = "player_"
 
 local SaveService = {}
-SaveService.SCHEMA_VERSION = 1
+SaveService.SCHEMA_VERSION = 2
 
 local dataStore: DataStore? = nil
 local useMemoryFallback = false
@@ -211,16 +215,18 @@ function SaveService.createDefaultProfile(nowOverride: number?): PlayerProfile
 			{
 				eggInstanceId = "egg_starter_1",
 				eggId = "egg_meadow",
-				placedInIncubator = 1,
-				readyAt = now,
+				quickSlot = 1,
+				duration = 0,
+				readyAt = 0,
 				guaranteedSpecies = "brindille",
 				arcChargedSnapshot = false,
 			},
 			{
 				eggInstanceId = "egg_starter_2",
 				eggId = "egg_meadow",
-				placedInIncubator = nil,
-				readyAt = now + 8,
+				quickSlot = 2,
+				duration = 8,
+				readyAt = 0,
 				guaranteedSpecies = "braison",
 				arcChargedSnapshot = false,
 			},
@@ -258,7 +264,7 @@ function SaveService.createDefaultProfile(nowOverride: number?): PlayerProfile
 	}
 end
 
--- Migration idempotente vers schemaVersion = 1 (gere aussi le format legacy v0 sans schemaVersion).
+-- Migration idempotente vers schemaVersion = 2 (v0 et v1).
 function SaveService.migrateProfile(raw: any, nowOverride: number?): PlayerProfile
 	local now = nowOverride or os.time()
 	if typeof(raw) ~= "table" then
@@ -349,6 +355,7 @@ function SaveService.migrateProfile(raw: any, nowOverride: number?): PlayerProfi
 					mutations = muts,
 					size = size,
 					generation = generation,
+					level = clampInt(rawCr.level,1,GameConfig.MAX_CREATURE_LEVEL,1),
 					parentIds = parentIds,
 					parentSpecies = parentSpecies,
 					locked = locked,
@@ -366,9 +373,6 @@ function SaveService.migrateProfile(raw: any, nowOverride: number?): PlayerProfi
 	local rawEggs = if typeof(raw.pendingEggs) == "table" then raw.pendingEggs else {}
 	local pendingEggs: { PendingEgg } = {}
 	local usedEggIds: { [string]: boolean } = {}
-	local usedIncubators: { [number]: boolean } = {}
-	local maxInc = if dualMutationZone then 2 else 1
-
 	for idx, rawEgg in ipairs(rawEggs) do
 		if typeof(rawEgg) == "table" and typeof(rawEgg.eggId) == "string" and GameConfig.EGGS[rawEgg.eggId] then
 			local eId = if typeof(rawEgg.eggInstanceId) == "string" and #rawEgg.eggInstanceId > 0
@@ -379,15 +383,55 @@ function SaveService.migrateProfile(raw: any, nowOverride: number?): PlayerProfi
 			end
 			usedEggIds[eId] = true
 
-			local incSlot: number? = nil
-			if typeof(rawEgg.placedInIncubator) == "number" then
-				local s = math.floor(rawEgg.placedInIncubator)
-				if s >= 1 and s <= maxInc and not usedIncubators[s] then
-					usedIncubators[s] = true
-					incSlot = s
+			local slot = rawEgg.slotIndex
+			local legacy = rawEgg.placedInIncubator ~= nil
+			local readyAt = clampInt(rawEgg.readyAt, 0, now + 86400 * 30, now)
+			local duration = clampInt(
+				rawEgg.duration,
+				0,
+				86400 * 30,
+				if eId == "egg_starter_2" then 8 else GameConfig.EGGS[rawEgg.eggId].incubationSeconds
+			)
+			if legacy then
+				-- Conserver le temps déjà écoulé et ne jamais expulser une créature.
+				duration = math.max(0, readyAt - now)
+				slot = nil
+				for i = 1, plotSlots do
+					if not occupiedSlots[i] then
+						slot = i
+						break
+					end
 				end
 			end
-			local readyAt = clampInt(rawEgg.readyAt, 0, now + 86400 * 30, now)
+			local key = nil
+			if
+				typeof(slot) == "number"
+				and slot % 1 == 0
+				and slot >= 1
+				and slot <= plotSlots
+				and not occupiedSlots[slot]
+			then
+				occupiedSlots[slot] = true
+			else
+				slot = nil
+				readyAt = 0
+				key = GameConfig.freeEggKey(pendingEggs)
+				local preferred = rawEgg.quickSlot
+				if
+					typeof(preferred) == "number"
+					and preferred % 1 == 0
+					and preferred >= 1
+					and preferred <= GameConfig.EGG_BAR_SIZE
+				then
+					for _, pending in pendingEggs do
+						if pending.quickSlot == preferred then
+							preferred = nil
+							break
+						end
+					end
+					key = preferred or key
+				end
+			end
 			local guarSp: string? = if typeof(rawEgg.guaranteedSpecies) == "string" and GameConfig.SPECIES[rawEgg.guaranteedSpecies]
 				then rawEgg.guaranteedSpecies
 				else nil
@@ -395,7 +439,9 @@ function SaveService.migrateProfile(raw: any, nowOverride: number?): PlayerProfi
 			table.insert(pendingEggs, {
 				eggInstanceId = eId,
 				eggId = rawEgg.eggId,
-				placedInIncubator = incSlot,
+				slotIndex=slot,
+				quickSlot=key,
+				duration=duration,
 				readyAt = readyAt,
 				guaranteedSpecies = guarSp,
 				arcChargedSnapshot = rawEgg.arcChargedSnapshot == true,

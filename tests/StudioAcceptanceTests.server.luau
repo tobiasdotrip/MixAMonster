@@ -27,6 +27,7 @@ local ServerFolder = ServerScriptService:WaitForChild("Server", 15)
 
 local BigInt = require(Shared:WaitForChild("BigInt"))
 local GameConfig = require(Shared:WaitForChild("GameConfig"))
+local Guidance = require(Shared:WaitForChild("Guidance"))
 local Genetics = require(Shared:WaitForChild("Genetics"))
 local NetProtocol = require(Shared:WaitForChild("NetProtocol"))
 local CreatureVisuals = require(Shared:WaitForChild("CreatureVisuals"))
@@ -154,7 +155,8 @@ local function test1_NewPlayer(): string
 	local profile = SaveService.createDefaultProfile(t0)
 
 	assertEq(#profile.pendingEggs, 2, "2 oeufs gratuits au depart")
-	assertEq(profile.pendingEggs[1].placedInIncubator, 1, "Oeuf 1 en couveuse 1")
+	assertEq(profile.pendingEggs[1].quickSlot, 1, "Premier œuf en barre")
+	assertTrue(EconomyService.placeEgg(profile,"egg_starter_1",1,t0).ok,"Pose du premier œuf")
 	assertTrue(profile.pendingEggs[1].readyAt <= t0, "Oeuf 1 pret immediatement (< 30 s)")
 	assertEq(profile.pendingEggs[1].guaranteedSpecies, "brindille", "Starter 1 = brindille")
 	assertEq(profile.pendingEggs[2].guaranteedSpecies, "braison", "Starter 2 = braison")
@@ -177,9 +179,9 @@ local function test1_NewPlayer(): string
 	local inc1 = EconomyService.computeTotalIncomePerSec(profile, false, "clear")
 	assertTrue(BigInt.gt(inc1, BigInt.zero()), "Production > 0 apres 1re eclosion")
 
-	-- Oeuf 2 auto-charge dans couveuse 1 a t0 + 8s (< 30s)
-	assertEq(#profile.pendingEggs, 1, "Reste 1 oeuf gratuit")
-	assertEq(profile.pendingEggs[1].placedInIncubator, 1, "Oeuf 2 auto-charge en couveuse 1")
+	assertEq(#profile.pendingEggs,1,"Deuxième œuf conservé")
+	assertEq(profile.pendingEggs[1].slotIndex,nil,"Aucune pose automatique")
+	assertTrue(EconomyService.placeEgg(profile,"egg_starter_2",2,t0).ok,"Pose du deuxième œuf")
 	local waitSec = profile.pendingEggs[1].readyAt - t0
 	assertTrue(waitSec > 0 and waitSec < 30, "Attente oeuf 2 < 30s (" .. tostring(waitSec) .. "s)")
 
@@ -224,6 +226,14 @@ local function test1_NewPlayer(): string
 	assertTrue(profile.codex.discoveredRecipes.rec_pinflamme == true, "Recette rec_pinflamme enregistree")
 	assertTrue(profile.codex.clues.clue_arc_electric == true, "Prochaine piste clue_arc_electric visible")
 	assertTrue(profile.codex.clues.clue_blizzard_frozen == true, "Prochaine piste clue_blizzard_frozen visible")
+
+	local stranded = SaveService.createDefaultProfile(t0)
+	stranded.tutorial.step = 3
+	stranded.pendingEggs = {}
+	stranded.coins = "0"
+	local recovery = Guidance.compute({ profile = stranded, coinsPerSec = "0", serverTime = t0 })
+	assertEq(recovery.actionType, "buy_egg", "Terrain vide sans pièces : proposer l'œuf gratuit")
+	assertEq(recovery.actionPayload.eggId, "egg_meadow", "Œuf de secours de la Clairière")
 
 	return string.format("2 oeufs -> Pinflamme 100%% garanti, revenu=%s/s, pistes debloquees", BigInt.toString(inc1))
 end
@@ -354,7 +364,7 @@ local function test3_PlotFullInventory(): string
 		{
 			eggInstanceId = "qa3_egg",
 			eggId = "egg_storm",
-			placedInIncubator = 1,
+			slotIndex = 3,
 			readyAt = t0,
 			guaranteedSpecies = "voltine",
 			arcChargedSnapshot = false,
@@ -419,7 +429,7 @@ local function test4_StormAndConductiveArc(): string
 		{
 			eggInstanceId = "qa4_egg",
 			eggId = "egg_meadow",
-			placedInIncubator = 1,
+			slotIndex = 3,
 			readyAt = t0 + 10,
 			guaranteedSpecies = nil,
 			arcChargedSnapshot = false,
@@ -464,13 +474,13 @@ local function test4_StormAndConductiveArc(): string
 	end
 	assertEq(elecStormNoArc, 1500, "Electric sous storm sans arc = 15% (1500 bps)")
 
-	-- 4.3 Sous Orage AVEC 2 conducteurs a 14 studs autour de incubator_1 -> Electric = 50 % (5000 bps) + persistance
+	-- 4.3 Sous Orage AVEC 2 conducteurs a 14 studs autour de l’oeuf -> Electric = 50 % (5000 bps) + persistance
 	profile.creatures[2].slotIndex = 2
 	local arcStorm = PlotService.recomputeConductiveArc(pIdx, profile, "storm")
 	assertEq(arcStorm.active, true, "Arc ACTIF avec 2 conducteurs a 14 studs sous storm")
-	assertEq(arcStorm.incubatorInZone, true, "incubator_1 dans la zone (7 <= 12 studs)")
+	assertEq(arcStorm.incubatorInZone, true, "Socle 3 dans la zone")
 	assertEq(arcStorm.bonusElectricPct, 35, "Bonus arc = +35 %")
-	assertEq(PlotService.isIncubatorArcCharged(pIdx, 1), true, "isIncubatorArcCharged(1) == true")
+	assertEq(PlotService.isIncubatorArcCharged(pIdx, 3), true, "Œuf sur le socle 3 == true")
 	assertEq(profile.pendingEggs[1].arcChargedSnapshot, true, "arcChargedSnapshot persiste sur l'oeuf")
 
 	local probStormArc = Genetics.computeHatchProbabilities("egg_meadow", {
@@ -519,6 +529,13 @@ local function test5_FiveMutationsAndTitanic(): string
 	local t0 = 1_800_004_000
 	local tempFolder = makeTempFolder()
 	local allMuts = { "Golden", "Frozen", "Electric", "Galaxy", "Void" }
+
+	for i, expected in ipairs({"5","6","10","16","40"}) do
+		local income = Genetics.computeCreatureIncomePerSec({
+			speciesId = "brindille", size = "Normal", generation = 1, mutations = {allMuts[i]},
+		}, nil, nil)
+		assertEq(BigInt.toString(income), expected, "Revenu de Brindille avec " .. allMuts[i])
+	end
 
 	local crData = {
 		id = "qa5_titan",
@@ -695,7 +712,7 @@ local function test6_MultiplayerOwnership(): string
 end
 
 -- ============================================================================
--- PARCOURS 7 : Reconnexion, migration idempotente v0->v1 et gain hors ligne (4h @ 50% unique)
+-- PARCOURS 7 : Reconnexion, migration idempotente v0->v2 et gain hors ligne (4h @ 50% unique)
 -- ============================================================================
 
 local function test7_MigrationAndOfflineReward(): string
@@ -730,7 +747,7 @@ local function test7_MigrationAndOfflineReward(): string
 
 	local m1 = SaveService.migrateProfile(rawV0, t0)
 	local m2 = SaveService.migrateProfile(m1, t0)
-	assertEq(m1.schemaVersion, 1, "schemaVersion == 1")
+	assertEq(m1.schemaVersion, 2, "schemaVersion == 2")
 	assertEq(m1.coins, "500", "Coins v0 canoniques")
 	assertEq(m1.upgrades.plotSlots, 6, "unlockedSlots migre en plotSlots=6")
 	assertEq(#m1.creatures, 2, "2 creatures conservees")
@@ -770,7 +787,7 @@ local function test7_MigrationAndOfflineReward(): string
 	assertEq(summary2, nil, "2e tentative immediate = nil (0 credite)")
 	assertEq(reloaded.coins, coinsAfter1, "Solde inchange apres 2e tentative (anti-double-credit)")
 
-	return string.format("v0->v1 idempotent, 5h->4h@50%%=+%s, 2e tentative=0", s1.coinsAwarded)
+	return string.format("v0->v2 idempotent, 5h->4h@50%%=+%s, 2e tentative=0", s1.coinsAwarded)
 end
 
 -- ============================================================================
@@ -987,23 +1004,70 @@ local function test9_PerformanceAndSmallScreen(): string
 end
 
 -- ============================================================================
--- Orchestrateur des 9 parcours
+-- Orchestrateur des 10 parcours
 -- ============================================================================
 
+local function testEggBarAndLevels()
+	local t=1800010000
+	local uid=-990010
+	local p=SaveService.createDefaultProfile(t)
+	p.coins="1000000"
+	p.pendingEggs={}
+	for i=1,5 do
+		local res=EconomyService.buyEgg(uid,p,"egg_meadow","bar"..i,t)
+		assertTrue(res.ok and res.data.egg.quickSlot==i,"Case "..i)
+		assertEq(res.data.egg.slotIndex,nil,"Achat sans pose")
+	end
+	local balance=p.coins
+	assertTrue(not EconomyService.buyEgg(uid,p,"egg_meadow","bar6",t).ok and p.coins==balance,"Barre pleine sans débit")
+	p=SaveService.migrateProfile(p,t+80)
+	local egg=p.pendingEggs[3]
+	local id=egg.eggInstanceId
+	assertEq(egg.quickSlot,3,"Case conservée")
+	assertTrue(not HatchFusionService.hatchEgg({UserId=uid},p,id,"early",{now=t+80}).ok,"Aucune éclosion en barre")
+	assertTrue(not EconomyService.placeEgg(p,id,5,t).ok and not EconomyService.placeEgg(p,id,1.5,t).ok,"Socle bloqué ou invalide")
+	assertTrue(EconomyService.placeEgg(p,id,4,t+100).ok and egg.readyAt==t+110,"Départ du temps à la pose")
+	assertTrue(not EconomyService.placeEgg(p,id,2,t+102).ok and egg.readyAt==t+110,"Pas de déplacement de l’œuf")
+	assertTrue(not EconomyService.placeEgg(p,p.pendingEggs[1].eggInstanceId,4,t+101).ok,"Socle réservé")
+	p=SaveService.migrateProfile(p,t+105)
+	assertEq(p.pendingEggs[3].readyAt,t+110,"Échéance conservée")
+	local plr=registerMockPlayer(makeMockPlayer(uid,"QA_Bar"))
+	local h=HatchFusionService.hatchEgg(plr,p,id,"barHatch",{now=t+110,effectiveWeather="clear",rngFunc=function() return 0.5 end})
+	assertTrue(h.ok and h.data.creature.slotIndex==4,"Éclosion sur le socle choisi")
+	assertTrue(not EconomyService.placeEgg(p,p.pendingEggs[1].eggInstanceId,4,t+111).ok,"Monstre protégé")
+	local cr=h.data.creature
+	local before=Genetics.computeTotalPlotIncomePerSec(p)
+	local cost=Genetics.levelCost(cr)
+	assertTrue(EconomyService.levelUp(p,cr.id,1).ok,"Achat de niveau")
+	assertTrue(not EconomyService.levelUp(p,cr.id,1).ok,"Double clic refusé")
+	assertEq(p.coins,BigInt.toString(BigInt.sub(BigInt.fromString(balance),cost)),"Débit unique")
+	assertTrue(BigInt.gt(Genetics.computeTotalPlotIncomePerSec(p),before),"Production augmentée")
+	assertEq(SaveService.migrateProfile(p,t+111).creatures[1].level,2,"Niveau sauvegardé")
+	cr.level=49
+	assertTrue(EconomyService.levelUp(p,cr.id,49).ok and cr.level==50,"Niveau 50")
+	local final=p.coins
+	assertTrue(not EconomyService.levelUp(p,cr.id,50).ok and p.coins==final,"Plafond 50")
+	local old=SaveService.migrateProfile({schemaVersion=1,pendingEggs={{eggId="egg_storm",eggInstanceId="legacy",placedInIncubator=1,readyAt=t+21}}},t)
+	assertTrue(old.pendingEggs[1].slotIndex~=nil and old.pendingEggs[1].readyAt==t+21,"Migration v1")
+	EconomyService.clearPlayerCache(uid)
+	return "5 cases, pose, sauvegarde, achat unique et plafond 50"
+end
+
 local TESTS = {
+	{ num=10,name="Barre d’œufs et niveaux", fn=testEggBarAndLevels },
 	{ num = 1, name = "Nouveau joueur (2 oeufs, <30s, Pinflamme 100%, pistes)", fn = test1_NewPlayer },
 	{ num = 2, name = "Fusion interrompue, double appui, favori & rollback", fn = test2_FusionGuardsAndRollback },
 	{ num = 3, name = "Terrain plein (4/4 -> inventaire sans perte)", fn = test3_PlotFullInventory },
 	{ num = 4, name = "Orage avec/sans conducteurs (5%/15%/50% & snapshot)", fn = test4_StormAndConductiveArc },
 	{ num = 5, name = "5 mutations cumulees + Titanic + Hitbox + deplacement", fn = test5_FiveMutationsAndTitanic },
 	{ num = 6, name = "Deux joueurs (voisin lecture seule vs ERR_NOT_OWNER)", fn = test6_MultiplayerOwnership },
-	{ num = 7, name = "Reconnexion, migration v0->v1 & gain hors ligne unique", fn = test7_MigrationAndOfflineReward },
+	{ num = 7, name = "Reconnexion, migration v0->v2 & gain hors ligne unique", fn = test7_MigrationAndOfflineReward },
 	{ num = 8, name = "Au-dela de Dc jusqu'a Vg et 1e66+ (BigInt & 3 techs)", fn = test8_BeyondDcToVgAnd1e66 },
 	{ num = 9, name = "Performance 4 terrains/48 creatures & budget particules", fn = test9_PerformanceAndSmallScreen },
 }
 
 print("==============================================================================")
-print("[ACCEPTANCE START] MixAMonster — Recette Automatique Studio (9 parcours)")
+print("[ACCEPTANCE START] MixAMonster — Recette Automatique Studio (10 parcours)")
 print("==============================================================================")
 
 local passedCount = 0

@@ -361,7 +361,7 @@
       },
       "Electric": {
         "nameFr": "Électrique",
-        "multNum": 4,
+        "multNum": 5,
         "multDen": 1,
         "baseRateBps": 500,
         "stormBonusBps": 1000,
@@ -373,7 +373,7 @@
       },
       "Galaxy": {
         "nameFr": "Galaxie",
-        "multNum": 6,
+        "multNum": 8,
         "multDen": 1,
         "baseRateBps": 250,
         "stormBonusBps": 0,
@@ -385,7 +385,7 @@
       },
       "Void": {
         "nameFr": "Néant",
-        "multNum": 10,
+        "multNum": 20,
         "multDen": 1,
         "baseRateBps": 100,
         "stormBonusBps": 0,

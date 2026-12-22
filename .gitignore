@@ -2,3 +2,4 @@
 __pycache__/
 *.pyc
 build/*_QA.rbxlx
+build/*.rbxlx.lock

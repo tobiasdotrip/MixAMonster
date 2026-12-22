@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixAMonster · Les mutations</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#102638;color:#eef8fc;font:16px/1.5 system-ui,sans-serif}
+main{width:min(1160px,93%);margin:0 auto;padding:32px 0 60px}
+header,footer,.title{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{border-bottom:1px solid #335164;padding-bottom:18px}
+header b{font-size:19px;color:#ffd65f}
+h1,h2{letter-spacing:-.04em;line-height:1.04;margin:0}
+h1{font-size:clamp(34px,4.6vw,58px)}
+h2{font-size:clamp(26px,3vw,38px)}
+.title{margin:30px 0 20px}
+a{color:#7fe9ef;text-underline-offset:4px;font-weight:600}
+.panel{display:grid;grid-template-columns:190px minmax(0,1fr);gap:20px;align-items:center}
+nav{display:grid;gap:2px}
+nav a{border-radius:8px;color:#def2f8;padding:7px 14px;text-decoration:none}
+nav a:hover{background:#26435a}
+nav a[aria-current]{background:#ffda69;color:#182f42}
+img{display:block;width:100%;border-radius:12px}
+p{color:#bfd4df;max-width:75ch}
+footer{border-top:1px solid #345365;padding-top:20px;margin-top:30px}
+#download{border:1px solid #5399ae;border-radius:20px;padding:8px 18px;font-size:14px;text-decoration:none}
+figure{margin:0}figcaption{color:#bcd3de;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+section{margin-top:42px}
+@media(max-width:820px){.panel,.grid{grid-template-columns:1fr}nav{grid-template-columns:repeat(3,1fr);gap:4px}nav a{padding:6px 2px;font-size:13px;text-align:center;background:#1a374e}main{padding-top:16px}.title{margin-top:18px}#download{font-size:13px}header{font-size:13px}}
+</style>
+<main>
+<header><b>MixAMonster</b><span>12 espèces · 5 mutations · 72 apparences</span><a href="../../build/MixAMonster.rbxlx">Place Roblox Studio</a></header>
+<div class="title"><h1 id="name" aria-live="polite">Pinflamme</h1><a id="download" href="../../assets/Meshy/V5/pinflamme.glb" download>Modèle de base · GLB</a></div>
+<div class="panel">
+<nav aria-label="Choisir une espèce">
+<a href="#brindille">Brindille</a>
+<a href="#braison">Braison</a>
+<a href="#pinflamme">Pinflamme</a>
+<a href="#voltine">Voltine</a>
+<a href="#givreau">Givreau</a>
+<a href="#ferroc">Ferroc</a>
+<a href="#lumelle">Lumelle</a>
+<a href="#vapeurix">Vapeurix</a>
+<a href="#sylvamp">Sylvamp</a>
+<a href="#foudroche">Foudroche</a>
+<a href="#pyrotonnerre">Pyrotonnerre</a>
+<a href="#astralys">Astralys</a>
+</nav>
+<a id="large" href="pinflamme.jpg"><img id="board" width="900" height="506" style="height:auto" src="pinflamme.jpg" alt="Pinflamme et ses cinq mutations"></a>
+</div>
+<p>Choisis une espèce pour comparer ses six apparences. Clique sur la planche pour l’ouvrir en grand. Roblox ajoute les mutations au modèle de base pendant la partie.</p>
+<section><h2>Le nouveau Pinflamme</h2>
+<p>La flamme qui coiffe le petit esprit change de couleur avec son corps. La mutation Galaxie fait tourner un disque lumineux autour d’un cœur noir.</p>
+<a href="trio.jpg"><img src="trio.jpg" alt="Pinflamme électrique, normal et Galaxie dans le jardin"></a>
+</section>
+<section>
+<h2>Les mutations cumulées</h2>
+<p>Une même créature peut garder les cinq effets. La robe suit la mutation prioritaire, du Néant au Doré en passant par Galaxie, Électrique et Givré.</p>
+<div class="grid">
+<figure><a href="especes.jpg"><img src="especes.jpg" alt="Les douze formes normales"></a><figcaption>Formes normales</figcaption></figure>
+<figure><a href="cumul.jpg"><img src="cumul.jpg" alt="Les douze espèces avec les cinq mutations"></a><figcaption>Les cinq mutations à la fois</figcaption></figure>
+</div>
+</section>
+<section><h2>Dans le jeu</h2>
+<p>Captures du simulateur mobile de Roblox Studio. Les planches et le trio sont des mises en scène de test réalisées avec les modèles du jeu.</p>
+<div class="grid">
+<figure><a href="fusion.jpg"><img src="fusion.jpg" alt="Aperçu de fusion Galaxie"></a><figcaption>Test de l’écran de fusion</figcaption></figure>
+<figure><a href="terrain.jpg"><img src="terrain.jpg" alt="Pinflamme Galaxie sur son socle"></a><figcaption>Pinflamme Galaxie après la fusion</figcaption></figure>
+</div>
+</section>
+<footer><a href="carnet.jpg">Carnet après la première fusion</a><a href="../../assets/Meshy/README.md">Détails des modèles</a><a href="../Art-V4/index.html">Jardins de la V4</a></footer>
+</main>
+<script>
+const species = [...document.querySelectorAll('nav a')]
+function showSpecies() {
+  const active = species.find(a => a.hash === location.hash) || species.find(a => a.hash === '#pinflamme')
+  for (const a of species) a.removeAttribute('aria-current')
+  active.setAttribute('aria-current','page')
+  const id = active.hash.slice(1)
+  document.getElementById('name').textContent = active.textContent
+  document.getElementById('board').alt = active.textContent + ' et ses cinq mutations'
+  document.getElementById('board').src = id + '.jpg'
+  document.getElementById('large').href = id + '.jpg'
+  document.getElementById('download').href = '../../assets/Meshy/' + (['lumelle','pinflamme'].includes(id) ? 'V5/' : '') + id + '.glb'
+}
+addEventListener('hashchange',showSpecies)
+showSpecies()
+</script>
+</html>

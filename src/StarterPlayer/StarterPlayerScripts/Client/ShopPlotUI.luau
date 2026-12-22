@@ -1,13 +1,17 @@
 --!strict
 --[[
 	ShopPlotUI.luau
-	Boutique & Terrain à 4 onglets :
-	- Œufs : éclosion directe des œufs prêts, filet anti-softlock gratuit, 3 œufs permanents avec probabilités & coûts Ceil stricts.
-	- Terrain & Évolutions : Emplacements (4->12), Couveuse (1->15), Amplificateur de Lignée (0->20),
-	  Résonance (0->50 jusqu'à Vg+), et Technologies Post-Dc (Zone 2, Stabilisateur + Tiers, Bi-Climat).
-	- Météo & Balise : cycle global/local, explication du moment signature Orage + 2 conducteurs (5 % -> 50 %),
-	  déclenchement Micro-Orage / Micro-Blizzard / Tempête Boréale.
-	- Légende : tableau complet des abréviations K -> Vg -> 1e66+.
+	Écrans V3 de gestion Boutique / Arc Conducteur / Terrain (MixAMonster V3 — Planche.png cadres 5 & 8) :
+	- Voile translucide #0A294A, grand titre blanc détouré, croix corail ×, bascule discrète haut-gauche
+	- Vue "eggs" (Écran 05 · Choisis un œuf) : 3 tuiles bleu ciel / jaune sélectionné avec portrait 3D
+	  transparent, nom court + durée effective réelle (sans répéter le prix), pilule ivoire de taux
+	  réels ou statut d'incubation, et CTA jaune unique (Acheter / Gratuit / Éclore / Voir le nid /
+	  Barre pleine / Manque X). Mise à jour 100 % incrémentale en place.
+	- Vue "weather" (Écran 08 · Arc conducteur) : composition héroïque Conducteur 1 — éclair brisé —
+	  Œuf 3D — éclair brisé — Conducteur 2, pilule ivoire 4 états avec vrais taux Genetics,
+	  et déclenchement réel de la Balise Météo (Micro-Orage, Blizzard, Boréale si Bi-Climat débloqué).
+	- Vue "upgrades" (Terrain) : cartes ivoire V3 des 4 améliorations principales + section repliée
+	  discrète "Technologies post-Dc" (Zone 2, Stabilisateur, Bi-Climat).
 ]]
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -16,35 +20,30 @@ local SharedFolder = ReplicatedStorage:WaitForChild("Shared")
 local BigInt = require(SharedFolder:WaitForChild("BigInt"))
 local GameConfig = require(SharedFolder:WaitForChild("GameConfig"))
 
+local PortraitReveal = require(script.Parent:WaitForChild("PortraitReveal"))
+local UIThemeV3 = require(script.Parent:WaitForChild("UIThemeV3"))
+
+local C = UIThemeV3.COLORS
+local F = UIThemeV3.FONTS
+
 local ShopPlotUI = {}
 ShopPlotUI.__index = ShopPlotUI
 
-local function hex(h: string): Color3
-	return Color3.fromHex(h)
-end
+export type ShopPlotCallbacks = {
+	onBuyEgg: (eggId: string) -> (),
 
-local function addCorner(inst: Instance, r: number)
-	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, r)
-	c.Parent = inst
-end
+	onBuyUpgrade: (upgradeId: string) -> (),
+	onActivateBeacon: (weatherType: string) -> (),
+	onToast: (msg: string, color: Color3?) -> (),
+	onClosed: () -> (),
+	onModalVisibilityChanged: ((isOpen: boolean) -> ())?,
+}
 
-local function addStroke(inst: Instance, color: Color3, thickness: number, transparency: number?)
-	local s = Instance.new("UIStroke")
-	s.Color = color
-	s.Thickness = thickness
-	s.Transparency = transparency or 0
-	s.Parent = inst
-	return s
-end
-
-local function clearContent(container: Instance)
-	for _, child in ipairs(container:GetChildren()) do
-		if not child:IsA("UIListLayout") and not child:IsA("UIGridLayout") and not child:IsA("UIPadding") and not child:IsA("UICorner") and not child:IsA("UIStroke") then
-			child:Destroy()
-		end
-	end
-end
+local EGG_SHORT_NAMES: { [string]: string } = {
+	egg_meadow = "Clairière",
+	egg_storm = "Orage",
+	egg_abyss = "Nébuleuse",
+}
 
 local function parseBig(val: any): any
 	if type(val) == "table" and val.limbs then
@@ -69,600 +68,1077 @@ local function formatMult(numStr: any, denStr: any): string
 	return "x" .. BigInt.formatCompactFloor(num)
 end
 
-function ShopPlotUI.new(screenGui: ScreenGui, callbacks: {
-	onBuyEgg: (eggId: string) -> (),
-	onHatchEgg: (eggInstanceId: string) -> (),
-	onBuyUpgrade: (upgradeId: string) -> (),
-	onActivateBeacon: (weatherType: string) -> (),
-	onToast: (msg: string, color: Color3?) -> (),
-	onClosed: () -> (),
-})
+local function clearViewportHolder(holder: Instance)
+	for _, child in holder:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+end
+
+local function analyzePlotConductivePair(profile: any): (boolean, boolean, number)
+	local conductivePlaced: { { creature: any, pos: Vector3 } } = {}
+	for _, cr in ipairs((profile and profile.creatures) or {}) do
+		if cr.slotIndex ~= nil then
+			local spDef = GameConfig.SPECIES[cr.speciesId]
+			local pos = GameConfig.PLOT_SLOT_OFFSETS[cr.slotIndex]
+			if spDef and spDef.isConductive == true and pos then
+				table.insert(conductivePlaced, { creature = cr, pos = pos })
+			end
+		end
+	end
+
+	local count = #conductivePlaced
+	if count < 2 then
+		return false, false, count
+	end
+
+	local hasPairInRange = false
+	local pairCoversInc = false
+
+	for i = 1, count - 1 do
+		local a = conductivePlaced[i]
+		for j = i + 1, count do
+			local b = conductivePlaced[j]
+			local maxDist = GameConfig.ARC_MAX_DISTANCE
+			if a.creature.size == "Titanic" or b.creature.size == "Titanic" then
+				maxDist += GameConfig.ARC_TITANIC_BONUS
+			end
+			if (a.pos - b.pos).Magnitude <= maxDist then
+				hasPairInRange = true
+				local mid = (a.pos + b.pos) * 0.5
+				for _,egg in profile.pendingEggs do
+					local incPos = egg.slotIndex and GameConfig.PLOT_SLOT_OFFSETS[egg.slotIndex]
+					if incPos and (mid - incPos).Magnitude <= GameConfig.ARC_EGG_RADIUS then
+						pairCoversInc = true
+					end
+				end
+			end
+		end
+	end
+
+	return hasPairInRange, pairCoversInc, count
+end
+
+-- Sélectionne jusqu'à 2 créatures conductrices possédées (priorité aux créatures placées sur le terrain)
+local function pickDisplayedConductors(profile: any): (string, boolean, { string }?, string?, string, boolean, { string }?, string?)
+	local owned: { any } = {}
+	for _, cr in ipairs((profile and profile.creatures) or {}) do
+		local sp = GameConfig.SPECIES[cr.speciesId]
+		if sp and sp.isConductive == true then
+			table.insert(owned, cr)
+		end
+	end
+	table.sort(owned, function(a, b)
+		local pa = if a.slotIndex ~= nil then 1 else 0
+		local pb = if b.slotIndex ~= nil then 1 else 0
+		if pa ~= pb then
+			return pa > pb
+		end
+		return (tonumber(a.slotIndex) or 99) < (tonumber(b.slotIndex) or 99)
+	end)
+
+	local c1 = owned[1]
+	local c2 = owned[2]
+
+	local sp1 = if c1 then tostring(c1.speciesId) else "voltine"
+	local sil1 = (c1 == nil)
+	local mut1 = if c1 then c1.mutations else nil
+	local sz1 = if c1 then c1.size else "Normal"
+
+	local sp2 = if c2 then tostring(c2.speciesId) else "ferroc"
+	local sil2 = (c2 == nil)
+	local mut2 = if c2 then c2.mutations else nil
+	local sz2 = if c2 then c2.size else "Normal"
+
+	return sp1, sil1, mut1, sz1, sp2, sil2, mut2, sz2
+end
+
+local function makeTransparentEggPortrait(holder: Instance, eggId: string, arcCharged: boolean, zIndex: number): ViewportFrame
+	local vp = PortraitReveal.createEggPortrait(holder, {
+		eggId = eggId,
+		arcCharged = arcCharged,
+		transparentBg = true,
+		cornerRadius = 0,
+		sizeUdim = UDim2.fromScale(1, 1),
+		position = UDim2.fromScale(0, 0),
+		zIndex = zIndex,
+	} :: any)
+	vp.BackgroundTransparency = 1
+	local stroke = vp:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke:Destroy()
+	end
+	return vp
+end
+
+local function makeTransparentCreaturePortrait(
+	holder: Instance,
+	speciesId: string,
+	silhouette: boolean,
+	mutations: { string }?,
+	sizeId: string?,
+	yawDeg: number,
+	zIndex: number
+): ViewportFrame
+	local vp = PortraitReveal.createCreaturePortrait(holder, {
+		speciesId = speciesId,
+		silhouette = silhouette,
+		mutations = mutations,
+		size = sizeId or "Normal",
+		transparentBg = true,
+		uniformGridScale = true,
+		cornerRadius = 0,
+		sizeUdim = UDim2.fromScale(1, 1),
+		position = UDim2.fromScale(0, 0),
+		yawDeg = yawDeg,
+		zIndex = zIndex,
+	} :: any)
+	vp.BackgroundTransparency = 1
+	local stroke = vp:FindFirstChildOfClass("UIStroke")
+	if stroke then
+		stroke:Destroy()
+	end
+	local grad = vp:FindFirstChildOfClass("UIGradient")
+	if grad then
+		grad:Destroy()
+	end
+	return vp
+end
+
+----------------------------------------------------------------------
+-- Construction & Cycle de vie
+----------------------------------------------------------------------
+
+type EggTileWidget = {
+	root: Frame,
+	whiteRing: Frame,
+	btn: TextButton,
+	portraitHost: Frame,
+	label: TextLabel,
+	hasPortrait: boolean,
+}
+
+type UpgradeCardRefs = {
+	card: Frame,
+	titleLbl: TextLabel,
+	descLbl: TextLabel,
+	btnHandle: UIThemeV3.V3ButtonHandle,
+	canBuy: boolean,
+	upgradeId: string,
+}
+
+function ShopPlotUI.new(screenGui: ScreenGui, callbacks: ShopPlotCallbacks)
 	local self = setmetatable({}, ShopPlotUI)
 	self.gui = screenGui
 	self.callbacks = callbacks
 	self.state = nil :: any
-	self.activeTab = "eggs"
-	self.lastRefreshAt = 0
 
-	self:_buildWindow()
+	self.activeTab = "eggs" -- "eggs" | "weather" | "upgrades"
+	self.selectedEggId = "egg_meadow"
+	self.postDcExpanded = false
+
+	-- Suivi de confirmation juste après achat d'un œuf (résistant aux ticks RE_StateDelta)
+
+
+
+
+
+	-- Action courante du bouton principal d'œufs & météo
+	self.eggPrimaryAction = nil :: (() -> ())?
+	self.weatherStormAction = nil :: (() -> ())?
+	self.weatherBlizzardAction = nil :: (() -> ())?
+	self.weatherBorealAction = nil :: (() -> ())?
+	self.lastWeatherVisualSig = ""
+
+	self:_buildShell()
 	return self
 end
 
-function ShopPlotUI:_buildWindow()
-	local overlay = Instance.new("Frame")
-	overlay.Name = "ShopPlotOverlay"
-	overlay.Size = UDim2.fromScale(1, 1)
-	overlay.BackgroundColor3 = Color3.new(0, 0, 0)
-	overlay.BackgroundTransparency = 0.45
-	overlay.Visible = false
-	overlay.ZIndex = 20
-	overlay.Parent = self.gui
+function ShopPlotUI:_buildShell()
+	-- Voile translucide plein écran #0A294A bloquant les clics 3D
+	local overlay = UIThemeV3.createShadeBackdrop(self.gui, "ShopPlotOverlay", 30, nil)
+	self.overlay = overlay
 
-	local win = Instance.new("Frame")
-	win.Name = "ShopPlotWindow"
-	win.AnchorPoint = Vector2.new(0.5, 0.5)
-	win.Position = UDim2.fromScale(0.5, 0.5)
-	win.Size = UDim2.new(0.94, 0, 0.86, 0)
-	win.BackgroundColor3 = hex("#141B2D")
-	win.BorderSizePixel = 0
-	win.ZIndex = 21
-	win.Parent = overlay
-	addCorner(win, 14)
-	addStroke(win, hex("#4FBF67"), 2, 0.2)
+	-- Grand titre blanc détouré centré en haut
+	local titleLbl, titleShadow = UIThemeV3.createOutlinedTitle(
+		overlay,
+		"Boutique",
+		28,
+		UDim2.new(0.5, 0, 0, 32),
+		36,
+		"ShopModalTitle"
+	)
+	self.titleLbl = titleLbl
+	self.titleShadow = titleShadow
 
-	local sc = Instance.new("UISizeConstraint")
-	sc.MinSize = Vector2.new(300, 290)
-	sc.MaxSize = Vector2.new(880, 620)
-	sc.Parent = win
-
-	-- Header
-	local header = Instance.new("Frame")
-	header.Size = UDim2.new(1, 0, 0, 48)
-	header.BackgroundColor3 = hex("#1E293B")
-	header.BorderSizePixel = 0
-	header.ZIndex = 22
-	header.Parent = win
-	addCorner(header, 14)
-
-	local title = Instance.new("TextLabel")
-	title.Size = UDim2.new(1, -56, 1, 0)
-	title.Position = UDim2.new(0, 14, 0, 0)
-	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBold
-	title.Text = "🛒 Boutique, Terrain & Météo"
-	title.TextColor3 = hex("#F8FAFC")
-	title.TextScaled = true
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.ZIndex = 23
-	title.Parent = header
-	local tc = Instance.new("UITextSizeConstraint")
-	tc.MinTextSize = 13
-	tc.MaxTextSize = 19
-	tc.Parent = title
-
-	local closeBtn = Instance.new("TextButton")
-	closeBtn.Size = UDim2.fromOffset(38, 38)
-	closeBtn.AnchorPoint = Vector2.new(1, 0.5)
-	closeBtn.Position = UDim2.new(1, -8, 0.5, 0)
-	closeBtn.BackgroundColor3 = hex("#334155")
-	closeBtn.Font = Enum.Font.GothamBold
-	closeBtn.Text = "X"
-	closeBtn.TextColor3 = Color3.new(1, 1, 1)
-	closeBtn.TextSize = 18
-	closeBtn.ZIndex = 23
-	closeBtn.Parent = header
-	addCorner(closeBtn, 9)
-	closeBtn.MouseButton1Click:Connect(function()
+	-- Croix corail × en haut à droite
+	self.closeBtn = UIThemeV3.createCloseButton(overlay, function()
 		self:close()
-	end)
+	end, 42)
 
-	-- Onglets (4)
-	local tabBar = Instance.new("Frame")
-	tabBar.Position = UDim2.new(0, 10, 0, 54)
-	tabBar.Size = UDim2.new(1, -20, 0, 38)
-	tabBar.BackgroundTransparency = 1
-	tabBar.ZIndex = 22
-	tabBar.Parent = win
+	-- Petite bascule discrète en haut (Œufs / Arc / Terrain)
+	local switcher = Instance.new("Frame")
+	switcher.Name = "ShopNavSwitcher"
+	UIThemeV3.layoutHeader(switcher, titleLbl, titleShadow, 222)
+	switcher.BackgroundTransparency = 1
+	switcher.ZIndex = 42
+	switcher.Parent = overlay
 
-	local tabLayout = Instance.new("UIListLayout")
-	tabLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabLayout.Padding = UDim.new(0, 5)
-	tabLayout.Parent = tabBar
+	local swLayout = Instance.new("UIListLayout")
+	swLayout.FillDirection = Enum.FillDirection.Horizontal
+	swLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	swLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	swLayout.Padding = UDim.new(0, 8)
+	swLayout.Parent = switcher
 
-	local tabs = {
-		{ id = "eggs", label = "🥚 Œufs" },
-		{ id = "upgrades", label = "⬆ Terrain" },
-		{ id = "weather", label = "⛈ Météo" },
-		{ id = "legend", label = "🔢 Légende" },
+	local navDefs = {
+		{ id = "eggs", label = "Œufs", width = 62, order = 1 },
+		{ id = "weather", label = "Météo", width = 66, order = 2 },
+		{ id = "upgrades", label = "Terrain", width = 78, order = 3 },
 	}
-	self.tabButtons = {} :: { [string]: TextButton }
-	for _, t in ipairs(tabs) do
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(0.25, -4, 1, 0)
-		btn.BackgroundColor3 = hex("#1E293B")
-		btn.Font = Enum.Font.GothamBold
-		btn.Text = t.label
-		btn.TextColor3 = hex("#E2E8F0")
-		btn.TextScaled = true
-		btn.ZIndex = 23
-		btn.Parent = tabBar
-		addCorner(btn, 8)
-		local c = Instance.new("UITextSizeConstraint")
-		c.MinTextSize = 10
-		c.MaxTextSize = 14
-		c.Parent = btn
+	self.navBtns = {} :: { [string]: UIThemeV3.V3ButtonHandle }
+	for _, nd in ipairs(navDefs) do
+		local handle = UIThemeV3.createButton(switcher, {
+			name = "Tab_" .. nd.id,
+			text = nd.label,
+			style = "notice",
+			size = UDim2.fromOffset(nd.width, 43),
+			layoutOrder = nd.order,
+			textSize = 12,
+			cornerRadius = 9,
+			zIndex = 43,
+			useDisplayFont = false,
+			onActivated = function()
+				if self.activeTab ~= nd.id then
+					self.activeTab = nd.id
 
-		btn.MouseButton1Click:Connect(function()
-			self.activeTab = t.id
-			self:_refresh()
-		end)
-		self.tabButtons[t.id] = btn
+					self:_syncActiveView()
+				end
+			end,
+		})
+		self.navBtns[nd.id] = handle
 	end
 
-	-- Scrollable content
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.Name = "ShopScroll"
-	scroll.Position = UDim2.new(0, 0, 0, 98)
-	scroll.Size = UDim2.new(1, 0, 1, -102)
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = hex("#4FBF67")
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
-	scroll.ZIndex = 22
-	scroll.Parent = win
+	-- Scène centrale aérée (sans fenêtre rectangulaire lourde)
+	local stage = Instance.new("Frame")
+	stage.Name = "ShopContentStage"
+	stage.AnchorPoint = Vector2.new(0.5, 0)
+	stage.Position = UDim2.new(0.5, 0, 0, 58)
+	stage.Size = UDim2.new(0.96, 0, 1, -66)
+	stage.BackgroundTransparency = 1
+	stage.ZIndex = 32
+	stage.Parent = overlay
+
+	local sc = Instance.new("UISizeConstraint")
+	sc.MaxSize = Vector2.new(860, 520)
+	sc.Parent = stage
+
+	self.stage = stage
+
+	self:_buildEggsPage()
+	self:_buildWeatherPage()
+	self:_buildUpgradesPage()
+end
+
+----------------------------------------------------------------------
+-- VUE 1 : ÉCRAN 05 · CHOISIS UN ŒUF (fidèle à Planche.png cadre 5)
+----------------------------------------------------------------------
+
+function ShopPlotUI:_buildEggsPage()
+	local page = Instance.new("Frame")
+	page.Name = "PageEggs"
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.Visible = false
+	page.ZIndex = 32
+	page.Parent = self.stage
+
+	-- Rangée des 3 tuiles d'œufs côte à côte sur la même ligne de base (~42 % hauteur écran)
+	local cardsRow = Instance.new("Frame")
+	cardsRow.Name = "EggCardsRow"
+	cardsRow.AnchorPoint = Vector2.new(0.5, 0.5)
+	cardsRow.Position = UDim2.fromScale(0.5, 0.34)
+	cardsRow.Size = UDim2.new(0.92, 0, 0.56, 0)
+	cardsRow.BackgroundTransparency = 1
+	cardsRow.ZIndex = 33
+	cardsRow.Parent = page
+
+	local rowConstraint = Instance.new("UISizeConstraint")
+	rowConstraint.MaxSize = Vector2.new(740, 262)
+	rowConstraint.Parent = cardsRow
+
+	local rowLayout = Instance.new("UIListLayout")
+	rowLayout.FillDirection = Enum.FillDirection.Horizontal
+	rowLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rowLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	rowLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	rowLayout.Padding = UDim.new(0, 12)
+	rowLayout.Parent = cardsRow
+
+	self.eggTiles = {} :: { [string]: EggTileWidget }
+
+	for idx, eggId in ipairs(GameConfig.EGG_ORDER) do
+		local root = Instance.new("Frame")
+		root.Name = "EggTile_" .. eggId
+		root.LayoutOrder = idx
+		root.Size = UDim2.new(1 / 3, -10, 0.94, 0)
+		root.BackgroundTransparency = 1
+		root.ZIndex = 33
+		root.Parent = cardsRow
+
+		-- Contour blanc externe (visible uniquement sur la tuile sélectionnée)
+		local whiteRing = Instance.new("Frame")
+		whiteRing.Name = "SelectedWhiteRing"
+		whiteRing.AnchorPoint = Vector2.new(0.5, 0.5)
+		whiteRing.Position = UDim2.fromScale(0.5, 0.5)
+		whiteRing.Size = UDim2.new(1, 8, 1, 8)
+		whiteRing.BackgroundTransparency = 1
+		whiteRing.Visible = false
+		whiteRing.ZIndex = 33
+		whiteRing.Parent = root
+		UIThemeV3.addCorner(whiteRing, 17)
+		UIThemeV3.addBorderStroke(whiteRing, C.WHITE, 3.2, 0)
+
+		-- Ombre basse solide
+		UIThemeV3.addSolidShadow(root, 14, 4, C.INK, 34)
+
+		-- Face tactile de la tuile
+		local btn = Instance.new("TextButton")
+		btn.Name = "EggCard_" .. eggId
+		btn.Size = UDim2.fromScale(1, 1)
+		btn.BackgroundColor3 = C.WHITE
+		btn.BorderSizePixel = 0
+		btn.AutoButtonColor = false
+		btn.Text = ""
+		btn.Active = true
+		btn.ZIndex = 35
+		btn.Parent = root
+		UIThemeV3.addCorner(btn, 14)
+		UIThemeV3.addBorderStroke(btn, C.INK, 2.6, 0)
+
+		local top = if eggId == "egg_meadow" then "A7F884" elseif eggId == "egg_storm" then "8CEFFF" else "F3ACFF"
+		local bottom = if eggId == "egg_meadow" then "28BF79" elseif eggId == "egg_storm" then "3683FF" else "9D4EEF"
+		UIThemeV3.addGradient(btn, Color3.fromHex(top), Color3.fromHex(bottom), 90)
+		UIThemeV3.addTopShine(btn, 14, 36)
+
+		-- Hôte du portrait 3D transparent
+		local portraitHost = Instance.new("Frame")
+		portraitHost.Name = "EggPortraitHost"
+		portraitHost.Position = UDim2.new(0, 6, 0, 4)
+		portraitHost.Size = UDim2.new(1, -12, 0.74, -2)
+		portraitHost.BackgroundTransparency = 1
+		portraitHost.ZIndex = 37
+		portraitHost.Parent = btn
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Name = "EggTileLabel"
+		lbl.AnchorPoint = Vector2.new(0.5, 1)
+		lbl.Position = UDim2.new(0.5, 0, 1, -6)
+		lbl.Size = UDim2.new(1, -10, 0, 22)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = F.UI
+		lbl.Text = (EGG_SHORT_NAMES[eggId] or eggId)
+		lbl.TextColor3 = C.INK
+		lbl.TextScaled = true
+		lbl.TextXAlignment = Enum.TextXAlignment.Center
+		lbl.ZIndex = 38
+		lbl.Parent = btn
+		UIThemeV3.outline(lbl, 2)
+
+		local tc = Instance.new("UITextSizeConstraint")
+		tc.MinTextSize = 11
+		tc.MaxTextSize = 17
+		tc.Parent = lbl
+
+		btn.Activated:Connect(function()
+			-- Sélectionne uniquement : ne débite jamais rien !
+			self.selectedEggId = eggId
+
+			self:_updateEggsInPlace()
+		end)
+
+		self.eggTiles[eggId] = {
+			root = root,
+			whiteRing = whiteRing,
+			btn = btn,
+			portraitHost = portraitHost,
+			label = lbl,
+			hasPortrait = false,
+		}
+	end
+
+	local pool = Instance.new("Frame")
+	pool.Name = "EggPool"
+	pool.AnchorPoint = Vector2.new(0.5, 0.5)
+	pool.Position = UDim2.fromScale(0.5, 0.70)
+	pool.Size = UDim2.fromOffset(0, 38)
+	pool.BackgroundTransparency = 1
+	pool.AutomaticSize = Enum.AutomaticSize.X
+	pool.ZIndex = 36
+	pool.Parent = page
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Horizontal
+	layout.VerticalAlignment = Enum.VerticalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 4)
+	layout.Parent = pool
+	self.poolRow = pool
+
+	-- Un seul gros CTA jaune en bas (~85 % hauteur écran)
+	local ctaHandle = UIThemeV3.createButton(page, {
+		name = "EggPrimaryActionBtn",
+		text = "Acheter · 25",
+		style = "cta",
+		size = UDim2.fromOffset(220, 48),
+		position = UDim2.fromScale(0.5, 0.88),
+		anchorPoint = Vector2.new(0.5, 0.5),
+		textSize = 19,
+		cornerRadius = 13,
+		zIndex = 36,
+		onActivated = function()
+			if self.eggPrimaryAction then
+				self.eggPrimaryAction()
+			end
+		end,
+	})
+	self.eggCtaHandle = ctaHandle
+	self.eggsPage = page
+end
+
+function ShopPlotUI:_ensureEggPortraits()
+	for _, eggId in ipairs(GameConfig.EGG_ORDER) do
+		local tile = self.eggTiles[eggId]
+		if tile and not tile.hasPortrait then
+			clearViewportHolder(tile.portraitHost)
+			makeTransparentEggPortrait(tile.portraitHost, eggId, false, 37)
+			tile.hasPortrait = true
+		end
+	end
+end
+
+function ShopPlotUI:_updateEggsInPlace()
+	local profile = self.state and self.state.profile
+	if not profile then
+		return
+	end
+
+	self:_ensureEggPortraits()
+
+	local balanceBi = parseBig(profile.coins)
+	local pendingEggs = profile.pendingEggs or {}
+	local creatures = profile.creatures or {}
+	local bagFull = GameConfig.freeEggKey(pendingEggs) == nil
+	local meadowCostBi = parseBig(GameConfig.EGGS.egg_meadow.cost)
+	local isSafetyEligible = (#creatures == 0) and (#pendingEggs == 0) and (not BigInt.gte(balanceBi, meadowCostBi))
+
+	-- Mise à jour en place des 3 tuiles (sans rien détruire)
+	for _, eggId in ipairs(GameConfig.EGG_ORDER) do
+		local tile = self.eggTiles[eggId]
+		local eggDef = GameConfig.EGGS[eggId]
+		if tile and eggDef then
+			local isSel = self.selectedEggId == eggId
+			tile.label.Text = EGG_SHORT_NAMES[eggId] or eggDef.nameFr
+			tile.whiteRing.Visible = isSel
+		end
+	end
+
+	-- Pilule ivoire & CTA unique
+	local selEggId = self.selectedEggId
+	local selDef = GameConfig.EGGS[selEggId] or GameConfig.EGGS.egg_meadow
+	local selCostBi = parseBig(selDef.cost)
+	local selFreeNow = (selEggId == "egg_meadow" and isSafetyEligible)
+	local selCanAfford = selFreeNow or BigInt.gte(balanceBi, selCostBi)
+	local seen = profile.codex.discoveredSpecies
+	local signature = selEggId
+	for _, entry in selDef.pool do
+		if seen[entry.speciesId] then
+			signature ..= entry.speciesId
+		end
+	end
+	if self.poolEggId ~= signature then
+		self.poolEggId = signature
+		clearViewportHolder(self.poolRow)
+		for i, entry in ipairs(selDef.pool) do
+			local known = seen[entry.speciesId] ~= nil
+			if known then
+				local portrait = PortraitReveal.createCreaturePortrait(self.poolRow, {
+					speciesId = entry.speciesId,
+					transparentBg = true,
+					uniformGridScale = true,
+					sizeUdim = UDim2.fromOffset(36, 36),
+					zIndex = 37,
+				})
+				portrait.LayoutOrder = i * 2
+			end
+			local label = Instance.new("TextLabel")
+			label.LayoutOrder = i * 2 + 1
+			label.BackgroundTransparency = 1
+			label.AutomaticSize = Enum.AutomaticSize.X
+			label.Size = UDim2.fromOffset(0, 32)
+			UIThemeV3.outline(label, 2.4)
+			label.TextSize = 17
+			if known then
+				label.Text = GameConfig.SPECIES[entry.speciesId].nameFr
+					.. "  "
+					.. tostring(entry.weightBps / 100)
+					.. " %"
+			else
+				label.Text = "?"
+				label.TextSize = 30
+				label.Size = UDim2.fromOffset(38, 34)
+				label.TextColor3 = Color3.fromHex("FFE45B")
+			end
+			label.ZIndex = 37
+			label.Parent = self.poolRow
+		end
+	end
+	local action = self.eggCtaHandle
+	if bagFull then
+		action.setStyle("disabled")
+		action.setText("Barre pleine")
+		self.eggPrimaryAction = nil
+	elseif selCanAfford then
+		action.setStyle("cta")
+		if selFreeNow then
+			action.setText("Gratuit")
+		else
+			action.setText("Acheter  " .. BigInt.formatCompactCeil(selCostBi), true)
+		end
+		self.eggPrimaryAction = function()
+			self.callbacks.onBuyEgg(selEggId)
+		end
+	else
+		action.setStyle("disabled")
+		action.setText("Prix  " .. BigInt.formatCompactCeil(selCostBi), true)
+		self.eggPrimaryAction = nil
+	end
+end
+
+-- VUE 2 : ÉCRAN 08 · ARC CONDUCTEUR (fidèle à Planche.png cadre 8)
+----------------------------------------------------------------------
+
+function ShopPlotUI:_buildWeatherPage()
+	local page = Instance.new("Frame")
+	page.Name = "PageWeather"
+	page.Size = UDim2.fromScale(1, 1)
+	page.BackgroundTransparency = 1
+	page.Visible = false
+	page.ZIndex = 32
+	page.Parent = self.stage
+
+	-- Discret bandeau d'état météo en haut de la scène
+	local statusPill, statusPillLbl = UIThemeV3.createPillTag(page, {
+		name = "WeatherStatusPill",
+		text = "Météo : Calme · Balise prête",
+		style = "notice",
+		position = UDim2.fromScale(0.5, 0.05),
+		textSize = 12,
+		zIndex = 36,
+		minWidth = 170,
+	})
+	statusPill.Size = UDim2.fromOffset(170, 26)
+	self.weatherStatusPillLbl = statusPillLbl
+
+	-- Composition centrale héroïque (~42 % hauteur écran)
+	local hero = Instance.new("Frame")
+	hero.Name = "ArcHeroStage"
+	hero.AnchorPoint = Vector2.new(0.5, 0.5)
+	hero.Position = UDim2.fromScale(0.5, 0.38)
+	hero.Size = UDim2.new(0.94, 0, 0.52, 0)
+	hero.BackgroundTransparency = 1
+	hero.ZIndex = 33
+	hero.Parent = page
+
+	local heroMax = Instance.new("UISizeConstraint")
+	heroMax.MaxSize = Vector2.new(640, 210)
+	heroMax.Parent = hero
+
+	for _, x in { 0.35, 0.65 } do
+		local icon = UIThemeV3.createPictogram(hero, "weather_storm", 40, 35)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(x, 0.5)
+	end
+
+	-- Conducteur 1 à gauche (X = 22 %)
+	local leftHost = Instance.new("Frame")
+	leftHost.Name = "ConductorLeftHost"
+	leftHost.AnchorPoint = Vector2.new(0.5, 0.5)
+	leftHost.Position = UDim2.fromScale(0.20, 0.50)
+	leftHost.Size = UDim2.fromScale(0.26, 0.88)
+	leftHost.BackgroundTransparency = 1
+	leftHost.ZIndex = 36
+	leftHost.Parent = hero
+
+	-- Œuf 3D au centre (X = 50 %)
+	local eggHost = Instance.new("Frame")
+	eggHost.Name = "ArcEggCenterHost"
+	eggHost.AnchorPoint = Vector2.new(0.5, 0.5)
+	eggHost.Position = UDim2.fromScale(0.50, 0.48)
+	eggHost.Size = UDim2.fromScale(0.30, 0.96)
+	eggHost.BackgroundTransparency = 1
+	eggHost.ZIndex = 37
+	eggHost.Parent = hero
+
+	-- Conducteur 2 à droite (X = 78 %)
+	local rightHost = Instance.new("Frame")
+	rightHost.Name = "ConductorRightHost"
+	rightHost.AnchorPoint = Vector2.new(0.5, 0.5)
+	rightHost.Position = UDim2.fromScale(0.80, 0.50)
+	rightHost.Size = UDim2.fromScale(0.26, 0.88)
+	rightHost.BackgroundTransparency = 1
+	rightHost.ZIndex = 36
+	rightHost.Parent = hero
+
+	self.arcLeftHost = leftHost
+	self.arcEggHost = eggHost
+	self.arcRightHost = rightHost
+
+	local arcPill, arcPillLbl = UIThemeV3.createPillTag(page, {
+		name = "ArcInfoPill",
+		text = "Charge ton œuf",
+		style = "notice",
+		position = UDim2.fromScale(0.5, 0.70),
+		textSize = 20,
+		zIndex = 36,
+		minWidth = 220,
+	})
+	self.arcInfoPill = arcPill
+	self.arcInfoPillLbl = arcPillLbl
+
+	-- Barre d'actions Balise Météo en bas (~86 % hauteur écran)
+	local actionsRow = Instance.new("Frame")
+	actionsRow.Name = "WeatherActionsRow"
+	actionsRow.AnchorPoint = Vector2.new(0.5, 0.5)
+	actionsRow.Position = UDim2.fromScale(0.5, 0.88)
+	actionsRow.Size = UDim2.new(0.96, 0, 0, 52)
+	actionsRow.BackgroundTransparency = 1
+	actionsRow.ZIndex = 36
+	actionsRow.Parent = page
+
+	local actLayout = Instance.new("UIListLayout")
+	actLayout.FillDirection = Enum.FillDirection.Horizontal
+	actLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	actLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	actLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	actLayout.Padding = UDim.new(0, 10)
+	actLayout.Parent = actionsRow
+
+	self.weatherStormBtn = UIThemeV3.createButton(actionsRow, {
+		name = "WeatherStormBtn",
+		text = "Micro-Orage · 150",
+		style = "cta",
+		size = UDim2.fromOffset(216, 48),
+		layoutOrder = 1,
+		textSize = 17,
+		cornerRadius = 13,
+		zIndex = 37,
+		onActivated = function()
+			if self.weatherStormAction then
+				self.weatherStormAction()
+			end
+		end,
+	})
+
+	self.weatherBlizzardBtn = UIThemeV3.createButton(actionsRow, {
+		name = "WeatherBlizzardBtn",
+		text = "Blizzard · 200",
+		style = "blue",
+		size = UDim2.fromOffset(152, 44),
+		layoutOrder = 2,
+		textSize = 14,
+		cornerRadius = 12,
+		zIndex = 37,
+		onActivated = function()
+			if self.weatherBlizzardAction then
+				self.weatherBlizzardAction()
+			end
+		end,
+	})
+
+	self.weatherBorealBtn = UIThemeV3.createButton(actionsRow, {
+		name = "WeatherBorealBtn",
+		text = "Boréale",
+		style = "blue",
+		size = UDim2.fromOffset(146, 44),
+		layoutOrder = 3,
+		textSize = 14,
+		cornerRadius = 12,
+		zIndex = 37,
+		onActivated = function()
+			if self.weatherBorealAction then
+				self.weatherBorealAction()
+			end
+		end,
+	})
+	self.weatherBorealBtn.root.Visible = false
+
+	self.weatherPage = page
+end
+
+function ShopPlotUI:_updateWeatherInPlace()
+	local profile = self.state and self.state.profile
+	if not profile then
+		return
+	end
+
+	local balanceBi = parseBig(profile.coins)
+	local nowSec = tonumber(self.state.serverTime) or os.time()
+	local effW = tostring(self.state.effectiveWeather or self.state.weather or "clear")
+	local locRem = math.max(0, math.floor(tonumber(self.state.localWeatherRemaining) or 0))
+	local globRem = math.max(0, math.floor(tonumber(self.state.globalWeatherRemaining) or 0))
+	local cdUntil = tonumber(profile.weatherBeaconCooldownUntil) or 0
+	local cdRem = math.max(0, cdUntil - nowSec)
+
+	local effDef = GameConfig.WEATHER[effW] or GameConfig.WEATHER.clear
+	local remaining = if locRem > 0 then locRem else globRem
+	self.weatherStatusPillLbl.Text = string.format("%s  ·  %d:%02d", effDef.nameFr, remaining // 60, remaining % 60)
+
+	-- Analyse réelle de l'arc & de l'œuf sur socle (egg.slotIndex ~= nil)
+	local _, coversIncGeom, _ = analyzePlotConductivePair(profile)
+	local arcActive = self.state.myArcActive == true
+	local arcInZone = (self.state.plotArcState ~= nil and self.state.plotArcState.incubatorInZone == true)
+
+	local incubatingEgg: any = nil
+	local anyEggCharged = false
+	for _, egg in ipairs(profile.pendingEggs or {}) do
+		if egg.slotIndex ~= nil then
+			if not incubatingEgg or egg.arcChargedSnapshot then
+				incubatingEgg = egg
+			end
+			if egg.arcChargedSnapshot == true then
+				anyEggCharged = true
+			end
+		end
+	end
+
+	local targetEggId = if incubatingEgg then incubatingEgg.eggId else self.selectedEggId
+	local effectiveArcForEgg = anyEggCharged or (arcActive and arcInZone)
+
+	-- Portraits 3D (reconstruits uniquement si la signature visuelle change)
+	local sp1, sil1, mut1, sz1, sp2, sil2, mut2, sz2 = pickDisplayedConductors(profile)
+	local visSig = table.concat({
+		sp1,
+		tostring(sil1),
+		if mut1 then table.concat(mut1, ",") else "",
+		tostring(sz1),
+		sp2,
+		tostring(sil2),
+		if mut2 then table.concat(mut2, ",") else "",
+		tostring(sz2),
+		tostring(targetEggId),
+		tostring(effectiveArcForEgg),
+	}, "|")
+	if visSig ~= self.lastWeatherVisualSig then
+		self.lastWeatherVisualSig = visSig
+		clearViewportHolder(self.arcLeftHost)
+		clearViewportHolder(self.arcEggHost)
+		clearViewportHolder(self.arcRightHost)
+		makeTransparentCreaturePortrait(self.arcLeftHost, sp1, sil1, mut1, sz1, 20, 36)
+		makeTransparentEggPortrait(self.arcEggHost, targetEggId, effectiveArcForEgg, 37)
+		makeTransparentCreaturePortrait(self.arcRightHost, sp2, sil2, mut2, sz2, -20, 36)
+	end
+
+	if effectiveArcForEgg then
+		self.arcInfoPillLbl.Text = "Ton œuf est chargé !"
+	elseif coversIncGeom then
+		self.arcInfoPillLbl.Text = "Lance un orage pour charger ton œuf."
+	elseif not incubatingEgg then
+		self.arcInfoPillLbl.Text = "Pose un œuf près de 2 monstres ⚡"
+	else
+		self.arcInfoPillLbl.Text = "Place 2 monstres ⚡ près de ton œuf"
+	end
+
+	-- Boutons réels de la Balise Météo (jamais de contournement gratuit)
+	local function configureBeaconButton(
+		handle: UIThemeV3.V3ButtonHandle,
+		weatherId: string,
+		labelPrefix: string,
+		activeStyle: string,
+		unlocked: boolean
+	): (() -> ())?
+		local cfg = GameConfig.UPGRADES.weatherBeacon.triggers[weatherId]
+		if not cfg or not unlocked then
+			handle.setStyle("disabled")
+			handle.setEnabled(false)
+			handle.setText(labelPrefix)
+			return nil
+		end
+
+		local costBi = parseBig(cfg.cost)
+		local canAfford = BigInt.gte(balanceBi, costBi)
+		if cdRem > 0 then
+			handle.setStyle("disabled")
+			handle.setEnabled(false)
+			handle.setText(string.format("%s · %d:%02d", labelPrefix, cdRem // 60, cdRem % 60))
+			return nil
+		elseif canAfford then
+			handle.setStyle(activeStyle)
+			handle.setEnabled(true)
+			handle.setText(labelPrefix .. " · " .. BigInt.formatCompactCeil(costBi), true)
+			return function()
+				self.callbacks.onActivateBeacon(weatherId)
+			end
+		else
+			handle.setStyle("disabled")
+			handle.setEnabled(false)
+			handle.setText(labelPrefix .. " · " .. BigInt.formatCompactCeil(costBi), true)
+			return nil
+		end
+	end
+
+	self.weatherStormAction = configureBeaconButton(self.weatherStormBtn, "storm", "Orage", "gold", true)
+	self.weatherBlizzardAction = configureBeaconButton(self.weatherBlizzardBtn, "blizzard", "Blizzard", "blue", true)
+
+	local dualClimateOwned = profile.upgrades ~= nil and profile.upgrades.dualClimateIncubator == true
+	self.weatherBorealBtn.root.Visible = dualClimateOwned
+	if dualClimateOwned then
+		self.weatherBorealAction = configureBeaconButton(self.weatherBorealBtn, "boreal", "Boréale", "blue", true)
+	else
+		self.weatherBorealAction = nil
+	end
+end
+
+----------------------------------------------------------------------
+-- VUE 3 : TERRAIN (Améliorations V3 ivoire + Technologies post-Dc)
+----------------------------------------------------------------------
+
+function ShopPlotUI:_createUpgradeCard(parent: Instance, order: number, upgradeId: string): UpgradeCardRefs
+	local card = Instance.new("Frame")
+	card.Name = "Upg_" .. upgradeId
+	card.LayoutOrder = order
+	card.Size = UDim2.new(1, 0, 0, 66)
+	card.BackgroundColor3 = C.IVORY_BOX
+	card.BorderSizePixel = 0
+	card.ZIndex = 34
+	card.Parent = parent
+	UIThemeV3.addCorner(card, 13)
+	UIThemeV3.addBorderStroke(card, C.INK, 2.4, 0)
 
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 14)
+	pad.PaddingLeft = UDim.new(0, 14)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingBottom = UDim.new(0, 8)
+	pad.Parent = card
+
+	local icon = UIThemeV3.createPictogram(
+		card,
+		if upgradeId == "plotSlots"
+			then "home"
+			elseif upgradeId == "incubatorLevel" then "egg"
+			elseif upgradeId == "lineageAmpLevel" then "codex"
+			else "coin",
+		32,
+		36
+	)
+	icon.AnchorPoint = Vector2.new(0, 0.5)
+	icon.Position = UDim2.fromScale(0, 0.5)
+	local leftCol = Instance.new("Frame")
+	leftCol.Size = UDim2.new(0.62, -48, 1, 0)
+	leftCol.Position = UDim2.fromOffset(42, 0)
+	leftCol.BackgroundTransparency = 1
+	leftCol.ZIndex = 35
+	leftCol.Parent = card
+
+	local lL = Instance.new("UIListLayout")
+	lL.FillDirection = Enum.FillDirection.Vertical
+	lL.SortOrder = Enum.SortOrder.LayoutOrder
+	lL.VerticalAlignment = Enum.VerticalAlignment.Center
+	lL.Padding = UDim.new(0, 2)
+	lL.Parent = leftCol
+
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.LayoutOrder = 1
+	titleLbl.Size = UDim2.new(1, 0, 0, 22)
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Font = F.DISPLAY
+	titleLbl.Text = upgradeId
+	titleLbl.TextColor3 = C.INK
+	titleLbl.TextSize = 17
+	titleLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.ZIndex = 36
+	titleLbl.Parent = leftCol
+
+	local descLbl = Instance.new("TextLabel")
+	descLbl.LayoutOrder = 2
+	descLbl.Size = UDim2.new(1, 0, 0, 24)
+	descLbl.BackgroundTransparency = 1
+	descLbl.Font = F.BODY
+	descLbl.Text = ""
+	descLbl.TextColor3 = C.DISABLED_INK
+	descLbl.TextSize = 12
+	descLbl.TextWrapped = true
+	descLbl.TextXAlignment = Enum.TextXAlignment.Left
+	descLbl.TextYAlignment = Enum.TextYAlignment.Top
+	descLbl.ZIndex = 36
+	descLbl.Parent = leftCol
+
+	local refs: UpgradeCardRefs = {
+		card = card,
+		titleLbl = titleLbl,
+		descLbl = descLbl,
+		btnHandle = nil :: any,
+		canBuy = false,
+		upgradeId = upgradeId,
+	}
+
+	local btnHandle = UIThemeV3.createButton(card, {
+		name = "Buy_" .. upgradeId,
+		text = "—",
+		style = "disabled",
+		size = UDim2.new(0.38, 0, 0, 44),
+		position = UDim2.new(1, 0, 0.5, 0),
+		anchorPoint = Vector2.new(1, 0.5),
+		textSize = 14,
+		cornerRadius = 11,
+		zIndex = 36,
+		useDisplayFont = false,
+		onActivated = function()
+			if refs.canBuy then
+				self.callbacks.onBuyUpgrade(refs.upgradeId)
+			end
+		end,
+	})
+	refs.btnHandle = btnHandle
+
+	return refs
+end
+
+function ShopPlotUI:_buildUpgradesPage()
+	local scroll = Instance.new("ScrollingFrame")
+	scroll.Name = "PageUpgrades"
+	scroll.AnchorPoint = Vector2.new(0.5, 0)
+	scroll.Position = UDim2.fromScale(0.5, 0)
+	scroll.Size = UDim2.new(0.92, 0, 1, 0)
+	scroll.BackgroundTransparency = 1
+	scroll.BorderSizePixel = 0
+	scroll.ScrollBarThickness = 5
+	scroll.ScrollBarImageColor3 = C.IVORY
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+	scroll.Visible = false
+	scroll.ZIndex = 32
+	scroll.Parent = self.stage
+
+	local maxC = Instance.new("UISizeConstraint")
+	maxC.MaxSize = Vector2.new(660, 520)
+	maxC.Parent = scroll
+
+	local pad = Instance.new("UIPadding")
+	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingRight = UDim.new(0, 10)
 	pad.PaddingTop = UDim.new(0, 4)
 	pad.PaddingBottom = UDim.new(0, 16)
 	pad.Parent = scroll
 
-	local listL = Instance.new("UIListLayout")
-	listL.FillDirection = Enum.FillDirection.Vertical
-	listL.SortOrder = Enum.SortOrder.LayoutOrder
-	listL.Padding = UDim.new(0, 8)
-	listL.Parent = scroll
+	local layout = Instance.new("UIListLayout")
+	layout.FillDirection = Enum.FillDirection.Vertical
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, 9)
+	layout.Parent = scroll
 
-	self.overlay = overlay
-	self.scroll = scroll
+	-- 4 améliorations principales
+	self.upgCards = {
+		plotSlots = self:_createUpgradeCard(scroll, 1, "plotSlots"),
+		incubatorLevel = self:_createUpgradeCard(scroll, 2, "incubatorLevel"),
+		lineageAmpLevel = self:_createUpgradeCard(scroll, 3, "lineageAmpLevel"),
+		resonanceLevel = self:_createUpgradeCard(scroll, 4, "resonanceLevel"),
+	} :: { [string]: UpgradeCardRefs }
+
+	-- Bouton dépliable discret : Technologies post-Dc
+	self.postDcToggle = UIThemeV3.createButton(scroll, {
+		name = "PostDcToggle",
+		text = "Technologies post-Dc ›",
+		style = "notice",
+		size = UDim2.new(1, 0, 0, 38),
+		layoutOrder = 5,
+		textSize = 13,
+		cornerRadius = 11,
+		zIndex = 34,
+		useDisplayFont = false,
+		onActivated = function()
+			self.postDcExpanded = not self.postDcExpanded
+			self:_updateUpgradesInPlace()
+		end,
+	})
+
+	local postContainer = Instance.new("Frame")
+	postContainer.Name = "PostDcContainer"
+	postContainer.LayoutOrder = 6
+	postContainer.Size = UDim2.new(1, 0, 0, 0)
+	postContainer.AutomaticSize = Enum.AutomaticSize.Y
+	postContainer.BackgroundTransparency = 1
+	postContainer.Visible = false
+	postContainer.ZIndex = 33
+	postContainer.Parent = scroll
+
+	local pcL = Instance.new("UIListLayout")
+	pcL.FillDirection = Enum.FillDirection.Vertical
+	pcL.SortOrder = Enum.SortOrder.LayoutOrder
+	pcL.Padding = UDim.new(0, 9)
+	pcL.Parent = postContainer
+
+	self.upgCards.dualMutationZone = self:_createUpgradeCard(postContainer, 1, "dualMutationZone")
+	self.upgCards.traitStabilizer = self:_createUpgradeCard(postContainer, 2, "traitStabilizer")
+	self.upgCards.dualClimateIncubator = self:_createUpgradeCard(postContainer, 3, "dualClimateIncubator")
+
+	self.upgradesPage = scroll
+	self.postDcContainer = postContainer
 end
 
-function ShopPlotUI:isOpen(): boolean
-	return self.overlay.Visible
-end
-
-function ShopPlotUI:open(state: { [string]: any }, tabName: string?)
-	self.state = state
-	if tabName then
-		self.activeTab = tabName
-	end
-	self.overlay.Visible = true
-	self:_refresh()
-end
-
-function ShopPlotUI:close()
-	self.overlay.Visible = false
-	self.callbacks.onClosed()
-end
-
-function ShopPlotUI:updateState(state: { [string]: any }, forceRefresh: boolean?)
-	self.state = state
-	if not self.overlay.Visible then
-		return
-	end
-	-- Évite de détruire les boutons 1x/s si l'utilisateur n'est pas sur l'onglet à compte à rebours, sauf si forceRefresh
-	local now = os.clock()
-	if forceRefresh or self.activeTab == "eggs" or self.activeTab == "weather" or (now - self.lastRefreshAt >= 1.5) then
-		self:_refresh()
-	end
-end
-
-function ShopPlotUI:_refresh()
-	self.lastRefreshAt = os.clock()
-	for id, btn in pairs(self.tabButtons) do
-		local active = (id == self.activeTab)
-		btn.BackgroundColor3 = if active then hex("#16A34A") else hex("#1E293B")
-		btn.TextColor3 = if active then Color3.new(1, 1, 1) else hex("#CBD5E1")
-	end
-
-	clearContent(self.scroll)
-	if not self.state or not self.state.profile then
-		return
-	end
-
-	if self.activeTab == "eggs" then
-		self:_renderEggsTab()
-	elseif self.activeTab == "upgrades" then
-		self:_renderUpgradesTab()
-	elseif self.activeTab == "weather" then
-		self:_renderWeatherTab()
-	else
-		self:_renderLegendTab()
-	end
-end
-
-----------------------------------------------------------------------
--- ONGLET 1 : BOUTIQUE D'ŒUFS & COUVEUSES
-----------------------------------------------------------------------
-
-function ShopPlotUI:_renderEggsTab()
-	local profile = self.state.profile
-	local balanceBi = parseBig(profile.coins)
-	local pendingEggs = profile.pendingEggs or {}
-	local creatures = profile.creatures or {}
-	local maxInc = if profile.upgrades and profile.upgrades.dualMutationZone == true then 2 else 1
-	local nowSec = tonumber(self.state.serverTime) or os.time()
-
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-
-	-- Couveuses en cours (éclosion directe)
-	local incUsed = 0
-	for _, egg in ipairs(pendingEggs) do
-		if egg.placedInIncubator ~= nil then
-			incUsed += 1
-		end
-	end
-
-	if #pendingEggs > 0 then
-		local incHeader = Instance.new("TextLabel")
-		incHeader.Size = UDim2.new(1, 0, 0, 22)
-		incHeader.BackgroundTransparency = 1
-		incHeader.Font = Enum.Font.GothamBold
-		incHeader.Text = string.format("🥚 Vos œufs en couveuse (%d / %d) :", incUsed, maxInc)
-		incHeader.TextColor3 = hex("#FDE68A")
-		incHeader.TextSize = 14
-		incHeader.TextXAlignment = Enum.TextXAlignment.Left
-		incHeader.LayoutOrder = nextOrder()
-		incHeader.ZIndex = 23
-		incHeader.Parent = self.scroll
-
-		for _, egg in ipairs(pendingEggs) do
-			local eggDef = GameConfig.EGGS[egg.eggId]
-			local inIncubator = egg.placedInIncubator ~= nil
-			local rem = math.max(0, (tonumber(egg.readyAt) or 0) - nowSec)
-			local ready = inIncubator and (rem <= 0)
-			local charged = egg.arcChargedSnapshot == true
-
-			local card = Instance.new("Frame")
-			card.Size = UDim2.new(1, 0, 0, 56)
-			card.BackgroundColor3 = if ready then hex("#1B3326") else hex("#1E293B")
-			card.LayoutOrder = nextOrder()
-			card.ZIndex = 23
-			card.Parent = self.scroll
-			addCorner(card, 10)
-			addStroke(card, if charged then hex("#FFE14D") elseif ready then hex("#22C55E") else hex("#334155"), 1.6, 0.2)
-
-			local statusLine = if not inIncubator
-				then "En file d'attente (éclorez le 1er œuf d'abord)"
-				elseif ready then "Prêt à éclore !"
-				else ("Incubation : " .. tostring(rem) .. " s restantes")
-			local locLabel = if inIncubator then ("Couveuse #" .. tostring(egg.placedInIncubator)) else "Réserve"
-
-			local lbl = Instance.new("TextLabel")
-			lbl.Size = UDim2.new(0.62, -10, 1, 0)
-			lbl.Position = UDim2.new(0, 10, 0, 0)
-			lbl.BackgroundTransparency = 1
-			lbl.Font = Enum.Font.GothamBold
-			lbl.Text = string.format(
-				"%s (%s)%s\n%s",
-				if eggDef then eggDef.nameFr else tostring(egg.eggId),
-				locLabel,
-				if charged then " ⚡ Arc 50 %" else "",
-				statusLine
-			)
-			lbl.TextColor3 = if ready then hex("#86EFAC") else hex("#E2E8F0")
-			lbl.TextSize = 12
-			lbl.TextWrapped = true
-			lbl.TextXAlignment = Enum.TextXAlignment.Left
-			lbl.ZIndex = 24
-			lbl.Parent = card
-
-			local hatchBtn = Instance.new("TextButton")
-			hatchBtn.Size = UDim2.new(0.35, -10, 0, 38)
-			hatchBtn.Position = UDim2.new(0.65, 0, 0.5, -19)
-			hatchBtn.BackgroundColor3 = if ready then hex("#22C55E") else hex("#334155")
-			hatchBtn.Active = ready
-			hatchBtn.AutoButtonColor = ready
-			hatchBtn.Font = Enum.Font.GothamBold
-			hatchBtn.Text = if not inIncubator then "En attente" elseif ready then "🥚 Éclore !" else (tostring(rem) .. " s")
-			hatchBtn.TextColor3 = if ready then Color3.new(1, 1, 1) else hex("#94A3B8")
-			hatchBtn.TextSize = 13
-			hatchBtn.ZIndex = 24
-			hatchBtn.Parent = card
-			addCorner(hatchBtn, 8)
-			hatchBtn.MouseButton1Click:Connect(function()
-				if ready then
-					self.callbacks.onHatchEgg(egg.eggInstanceId)
-				end
-			end)
-		end
-	end
-
-	-- Filet de sécurité gratuit anti-softlock
-	local meadowCostBi = parseBig(GameConfig.EGGS.egg_meadow.cost)
-	local isSafetyEligible = (#creatures == 0) and (#pendingEggs == 0) and (not BigInt.gte(balanceBi, meadowCostBi))
-	if isSafetyEligible then
-		local safetyCard = Instance.new("Frame")
-		safetyCard.Size = UDim2.new(1, 0, 0, 62)
-		safetyCard.BackgroundColor3 = hex("#1E3A5F")
-		safetyCard.LayoutOrder = nextOrder()
-		safetyCard.ZIndex = 23
-		safetyCard.Parent = self.scroll
-		addCorner(safetyCard, 10)
-		addStroke(safetyCard, hex("#3AD6FF"), 2, 0.1)
-
-		local sLbl = Instance.new("TextLabel")
-		sLbl.Size = UDim2.new(0.62, -10, 1, 0)
-		sLbl.Position = UDim2.new(0, 10, 0, 0)
-		sLbl.BackgroundTransparency = 1
-		sLbl.Font = Enum.Font.GothamBold
-		sLbl.Text = "🛟 Filet de sécurité anti-blocage\nObtenez un Œuf de Clairière GRATUIT (5 s) !"
-		sLbl.TextColor3 = hex("#7DD3FC")
-		sLbl.TextSize = 12
-		sLbl.TextWrapped = true
-		sLbl.TextXAlignment = Enum.TextXAlignment.Left
-		sLbl.ZIndex = 24
-		sLbl.Parent = safetyCard
-
-		local sBtn = Instance.new("TextButton")
-		sBtn.Size = UDim2.new(0.35, -10, 0, 38)
-		sBtn.Position = UDim2.new(0.65, 0, 0.5, -19)
-		sBtn.BackgroundColor3 = hex("#0EA5E9")
-		sBtn.Font = Enum.Font.GothamBold
-		sBtn.Text = "Prendre Gratuit"
-		sBtn.TextColor3 = Color3.new(1, 1, 1)
-		sBtn.TextSize = 13
-		sBtn.ZIndex = 24
-		sBtn.Parent = safetyCard
-		addCorner(sBtn, 8)
-		sBtn.MouseButton1Click:Connect(function()
-			self.callbacks.onBuyEgg("egg_meadow")
-		end)
-	end
-
-	-- Les 3 œufs permanents
-	local shopHeader = Instance.new("TextLabel")
-	shopHeader.Size = UDim2.new(1, 0, 0, 22)
-	shopHeader.BackgroundTransparency = 1
-	shopHeader.Font = Enum.Font.GothamBold
-	shopHeader.Text = "Boutique d'Œufs (tous disponibles en permanence) :"
-	shopHeader.TextColor3 = hex("#F8FAFC")
-	shopHeader.TextSize = 14
-	shopHeader.TextXAlignment = Enum.TextXAlignment.Left
-	shopHeader.LayoutOrder = nextOrder()
-	shopHeader.ZIndex = 23
-	shopHeader.Parent = self.scroll
-
-	local eggColors: { [string]: Color3 } = {
-		egg_meadow = hex("#4FBF67"),
-		egg_storm = hex("#FFE14D"),
-		egg_abyss = hex("#A66BFF"),
+function ShopPlotUI:_applyUpgradeCardState(
+	refs: UpgradeCardRefs,
+	balanceBi: any,
+	opts: {
+		title: string,
+		desc: string,
+		costStr: string?,
+		ownedOrMax: boolean,
+		ownedLabel: string?,
+		upgradeId: string,
 	}
+)
+	refs.upgradeId = opts.upgradeId
+	refs.titleLbl.Text = opts.title
+	refs.descLbl.Text = opts.desc
 
-	local hasFreeInc = incUsed < maxInc
-	for _, eggId in ipairs(GameConfig.EGG_ORDER) do
-		local eggDef = GameConfig.EGGS[eggId]
-		local costBi = parseBig(eggDef.cost)
-		local freeNow = (eggId == "egg_meadow" and isSafetyEligible)
-		local canAfford = freeNow or BigInt.gte(balanceBi, costBi)
-		local canBuy = canAfford and hasFreeInc
-
-		local poolParts = {}
-		for _, entry in ipairs(eggDef.pool) do
-			local sp = GameConfig.SPECIES[entry.speciesId]
-			local spName = if sp then sp.nameFr else entry.speciesId
-			local cond = if sp and sp.isConductive then " ⚡" else ""
-			table.insert(poolParts, string.format("%s%s (%d %%)", spName, cond, math.floor(entry.weightBps / 100)))
-		end
-
-		local card = Instance.new("Frame")
-		card.Size = UDim2.new(1, 0, 0, 0)
-		card.AutomaticSize = Enum.AutomaticSize.Y
-		card.BackgroundColor3 = hex("#1E293B")
-		card.LayoutOrder = nextOrder()
-		card.ZIndex = 23
-		card.Parent = self.scroll
-		addCorner(card, 11)
-		addStroke(card, eggColors[eggId] or hex("#334155"), 1.6, 0.25)
-
-		local cPad = Instance.new("UIPadding")
-		cPad.PaddingLeft = UDim.new(0, 12)
-		cPad.PaddingRight = UDim.new(0, 12)
-		cPad.PaddingTop = UDim.new(0, 10)
-		cPad.PaddingBottom = UDim.new(0, 10)
-		cPad.Parent = card
-
-		local cL = Instance.new("UIListLayout")
-		cL.FillDirection = Enum.FillDirection.Vertical
-		cL.Padding = UDim.new(0, 6)
-		cL.Parent = card
-
-		local titleLbl = Instance.new("TextLabel")
-		titleLbl.Size = UDim2.new(1, 0, 0, 22)
-		titleLbl.BackgroundTransparency = 1
-		titleLbl.Font = Enum.Font.GothamBold
-		titleLbl.Text = string.format("🥚 %s  •  %s  •  Base %d s", eggDef.nameFr, eggDef.themeFr, eggDef.incubationSeconds)
-		titleLbl.TextColor3 = eggColors[eggId] or hex("#F8FAFC")
-		titleLbl.TextScaled = true
-		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
-		titleLbl.ZIndex = 24
-		titleLbl.Parent = card
-		local tc = Instance.new("UITextSizeConstraint")
-		tc.MinTextSize = 11
-		tc.MaxTextSize = 15
-		tc.Parent = titleLbl
-
-		local poolLbl = Instance.new("TextLabel")
-		poolLbl.Size = UDim2.new(1, 0, 0, 0)
-		poolLbl.AutomaticSize = Enum.AutomaticSize.Y
-		poolLbl.BackgroundTransparency = 1
-		poolLbl.Font = Enum.Font.GothamMedium
-		poolLbl.Text = "Espèces (100 %) : " .. table.concat(poolParts, "  •  ")
-		poolLbl.TextColor3 = hex("#CBD5E1")
-		poolLbl.TextSize = 12
-		poolLbl.TextWrapped = true
-		poolLbl.TextXAlignment = Enum.TextXAlignment.Left
-		poolLbl.ZIndex = 24
-		poolLbl.Parent = card
-
-		local buyBtn = Instance.new("TextButton")
-		buyBtn.Size = UDim2.new(1, 0, 0, 38)
-		buyBtn.BackgroundColor3 = if canBuy then hex("#22C55E") else hex("#334155")
-		buyBtn.Active = canBuy
-		buyBtn.AutoButtonColor = canBuy
-		buyBtn.Font = Enum.Font.GothamBold
-		if not hasFreeInc then
-			buyBtn.Text = "Couveuse occupée (éclore un œuf d'abord)"
-		elseif freeNow then
-			buyBtn.Text = "Obtenir Gratuitement (Filet de sécurité)"
-		else
-			local ceilStr = BigInt.formatCompactCeil(costBi)
-			local exactStr = BigInt.formatExact(costBi)
-			buyBtn.Text = if canAfford
-				then string.format("Acheter — %s pièces (%s)", ceilStr, exactStr)
-				else string.format("Solde requis : %s pièces (%s)", ceilStr, exactStr)
-		end
-		buyBtn.TextColor3 = if canBuy then Color3.new(1, 1, 1) else hex("#94A3B8")
-		buyBtn.TextScaled = true
-		buyBtn.ZIndex = 24
-		buyBtn.Parent = card
-		addCorner(buyBtn, 8)
-		local bc = Instance.new("UITextSizeConstraint")
-		bc.MinTextSize = 10
-		bc.MaxTextSize = 14
-		bc.Parent = buyBtn
-		buyBtn.MouseButton1Click:Connect(function()
-			if canBuy then
-				self.callbacks.onBuyEgg(eggId)
-			end
-		end)
-	end
-end
-
-----------------------------------------------------------------------
--- ONGLET 2 : TERRAIN, ÉVOLUTIONS & TECHNOLOGIES POST-Dc
-----------------------------------------------------------------------
-
-function ShopPlotUI:_addUpgradeCard(order: number, opts: {
-	title: string,
-	subtitle: string,
-	costStr: string?,
-	ownedOrMax: boolean,
-	ownedLabel: string?,
-	lockedReason: string?,
-	accent: Color3,
-	upgradeId: string,
-})
-	local balanceBi = parseBig(self.state.profile.coins)
-	local costBi = if opts.costStr then parseBig(opts.costStr) else nil
-	local canAfford = (not opts.ownedOrMax) and (opts.lockedReason == nil) and (costBi ~= nil) and BigInt.gte(balanceBi, costBi)
-
-	local card = Instance.new("Frame")
-	card.Size = UDim2.new(1, 0, 0, 0)
-	card.AutomaticSize = Enum.AutomaticSize.Y
-	card.BackgroundColor3 = hex("#1E293B")
-	card.LayoutOrder = order
-	card.ZIndex = 23
-	card.Parent = self.scroll
-	addCorner(card, 10)
-	addStroke(card, opts.accent, 1.5, 0.28)
-
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 12)
-	pad.PaddingRight = UDim.new(0, 12)
-	pad.PaddingTop = UDim.new(0, 9)
-	pad.PaddingBottom = UDim.new(0, 10)
-	pad.Parent = card
-
-	local l = Instance.new("UIListLayout")
-	l.FillDirection = Enum.FillDirection.Vertical
-	l.Padding = UDim.new(0, 5)
-	l.Parent = card
-
-	local tLbl = Instance.new("TextLabel")
-	tLbl.Size = UDim2.new(1, 0, 0, 22)
-	tLbl.BackgroundTransparency = 1
-	tLbl.Font = Enum.Font.GothamBold
-	tLbl.Text = opts.title
-	tLbl.TextColor3 = opts.accent
-	tLbl.TextScaled = true
-	tLbl.TextXAlignment = Enum.TextXAlignment.Left
-	tLbl.ZIndex = 24
-	tLbl.Parent = card
-	local tc = Instance.new("UITextSizeConstraint")
-	tc.MinTextSize = 11
-	tc.MaxTextSize = 15
-	tc.Parent = tLbl
-
-	local dLbl = Instance.new("TextLabel")
-	dLbl.Size = UDim2.new(1, 0, 0, 0)
-	dLbl.AutomaticSize = Enum.AutomaticSize.Y
-	dLbl.BackgroundTransparency = 1
-	dLbl.Font = Enum.Font.GothamMedium
-	dLbl.Text = opts.subtitle
-	dLbl.TextColor3 = hex("#CBD5E1")
-	dLbl.TextSize = 12
-	dLbl.TextWrapped = true
-	dLbl.TextXAlignment = Enum.TextXAlignment.Left
-	dLbl.ZIndex = 24
-	dLbl.Parent = card
-
-	local btn = Instance.new("TextButton")
-	btn.Size = UDim2.new(1, 0, 0, 36)
-	btn.BackgroundColor3 = if opts.ownedOrMax then hex("#14532D") elseif canAfford then hex("#0EA5E9") else hex("#334155")
-	btn.Active = canAfford
-	btn.AutoButtonColor = canAfford
-	btn.Font = Enum.Font.GothamBold
 	if opts.ownedOrMax then
-		btn.Text = opts.ownedLabel or "✓ Niveau Maximum atteint"
-		btn.TextColor3 = hex("#86EFAC")
-	elseif opts.lockedReason then
-		btn.Text = "🔒 " .. opts.lockedReason
-		btn.TextColor3 = hex("#94A3B8")
-	elseif costBi then
-		local ceilStr = BigInt.formatCompactCeil(costBi)
-		local exactStr = BigInt.formatExact(costBi)
-		btn.Text = if canAfford
-			then string.format("Améliorer — %s pièces (%s)", ceilStr, exactStr)
-			else string.format("Coût : %s pièces (%s)", ceilStr, exactStr)
-		btn.TextColor3 = if canAfford then Color3.new(1, 1, 1) else hex("#94A3B8")
+		refs.canBuy = false
+		refs.btnHandle.setStyle("blue")
+		refs.btnHandle.setEnabled(true)
+		refs.btnHandle.setText(opts.ownedLabel or "Niveau max ✓")
+		return
 	end
-	btn.TextScaled = true
-	btn.ZIndex = 24
-	btn.Parent = card
-	addCorner(btn, 8)
-	local bc = Instance.new("UITextSizeConstraint")
-	bc.MinTextSize = 10
-	bc.MaxTextSize = 13
-	bc.Parent = btn
 
-	btn.MouseButton1Click:Connect(function()
-		if canAfford then
-			self.callbacks.onBuyUpgrade(opts.upgradeId)
-		end
-	end)
+	local costBi = parseBig(opts.costStr or "0")
+	local canAfford = BigInt.gte(balanceBi, costBi)
+	refs.canBuy = canAfford
+	if canAfford then
+		refs.btnHandle.setStyle("cta")
+		refs.btnHandle.setEnabled(true)
+		refs.btnHandle.setText("Améliorer · " .. BigInt.formatCompactCeil(costBi), true)
+	else
+		local diff = BigInt.sub(costBi, balanceBi)
+		refs.btnHandle.setStyle("disabled")
+		refs.btnHandle.setEnabled(false)
+		refs.btnHandle.setText("Manque " .. BigInt.formatCompactCeil(diff), true)
+	end
 end
 
-function ShopPlotUI:_renderUpgradesTab()
-	local up = self.state.profile.upgrades or {}
+function ShopPlotUI:_updateUpgradesInPlace()
+	local profile = self.state and self.state.profile
+	if not profile then
+		return
+	end
+	local balanceBi = parseBig(profile.coins)
+	local up = profile.upgrades or {}
 	local nextCosts = self.state.nextUpgradeCosts or {}
 
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-
-	-- 1. Emplacements de terrain (4 -> 12)
+	-- 1. Emplacements (4 -> 12)
 	local curSlots = tonumber(up.plotSlots) or 4
-	local slotCost = nextCosts.plotSlots
+	local slotCost: string? = nextCosts.plotSlots
 	if not slotCost and curSlots < GameConfig.MAX_PLOT_SLOTS then
 		for _, r in ipairs(GameConfig.UPGRADES.plotSlots) do
 			if r.slotCount == curSlots + 1 then
@@ -671,429 +1147,229 @@ function ShopPlotUI:_renderUpgradesTab()
 			end
 		end
 	end
-	self:_addUpgradeCard(nextOrder(), {
-		title = string.format("🏡 Emplacements de Terrain (%d / %d)", curSlots, GameConfig.MAX_PLOT_SLOTS),
-		subtitle = "Débloque un nouveau socle sur votre terrain pour placer plus de monstres et diversifier vos espèces.",
+	self:_applyUpgradeCardState(self.upgCards.plotSlots, balanceBi, {
+		title = string.format("Socles  %d/%d", curSlots, GameConfig.MAX_PLOT_SLOTS),
+		desc = string.format("Socle %d  ·  +1 monstre", math.min(curSlots + 1, GameConfig.MAX_PLOT_SLOTS)),
 		costStr = slotCost,
 		ownedOrMax = curSlots >= GameConfig.MAX_PLOT_SLOTS,
-		accent = hex("#4FBF67"),
 		upgradeId = "plotSlots",
 	})
 
-	-- 2. Couveuse (1 -> 15)
+	-- 2. Éclosion (1 -> 15)
 	local curInc = tonumber(up.incubatorLevel) or 1
 	local curIncRow = GameConfig.UPGRADES.incubatorLevel[curInc]
 	local nextIncRow = GameConfig.UPGRADES.incubatorLevel[curInc + 1]
-	self:_addUpgradeCard(nextOrder(), {
-		title = string.format("🥚 Niveau de Couveuse (%d / %d)", curInc, #GameConfig.UPGRADES.incubatorLevel),
-		subtitle = string.format(
-			"Actuel : +%d %% vitesse d'éclosion • Bonus mutations communes +%.1f %% / rares +%.2f %% / Néant +%.2f %%.",
-			curIncRow and curIncRow.speedBonusPct or 0,
-			(curIncRow and curIncRow.commonMutBonusBps or 0) / 100,
-			(curIncRow and curIncRow.rareMutBonusBps or 0) / 100,
-			(curIncRow and curIncRow.voidMutBonusBps or 0) / 100
-		),
-		costStr = nextCosts.incubatorLevel or (nextIncRow and nextIncRow.cost),
+	local incCost = nextCosts.incubatorLevel or (nextIncRow and nextIncRow.cost)
+	self:_applyUpgradeCardState(self.upgCards.incubatorLevel, balanceBi, {
+		title = string.format("Éclosion (%d/%d)", curInc, #GameConfig.UPGRADES.incubatorLevel),
+		desc = if nextIncRow
+			then string.format(
+				"Vitesse +%d → +%d %%   ·   Mutations +%.1f %%",
+				curIncRow and curIncRow.speedBonusPct or 0,
+				nextIncRow.speedBonusPct,
+				nextIncRow.commonMutBonusBps / 100
+			)
+			else string.format("Vitesse +%d %% · Bonus mutations au maximum.", curIncRow and curIncRow.speedBonusPct or 300),
+		costStr = incCost,
 		ownedOrMax = nextIncRow == nil,
-		accent = hex("#FFAA33"),
 		upgradeId = "incubatorLevel",
 	})
 
-	-- 3. Amplificateur de Lignée (0 -> 20)
+	-- 3. Amplificateur de lignée (0 -> 20)
 	local curLa = tonumber(up.lineageAmpLevel) or 0
 	local curLaRow = GameConfig.UPGRADES.lineageAmpLevel[curLa]
 	local nextLaRow = GameConfig.UPGRADES.lineageAmpLevel[curLa + 1]
-	self:_addUpgradeCard(nextOrder(), {
-		title = string.format("📖 Amplificateur de Lignée (%d / 20)", curLa),
-		subtitle = string.format(
-			"Multiplie vos revenus selon le nombre d'espèces dans votre Carnet et la variété sur votre terrain (Actuel : %s%s).",
+	local laCost = nextCosts.lineageAmpLevel or (nextLaRow and nextLaRow.cost)
+	self:_applyUpgradeCardState(self.upgCards.lineageAmpLevel, balanceBi, {
+		title = string.format("Amplificateur (%d/20)", curLa),
+		desc = string.format(
+			"Bonus du carnet  %s%s",
 			if curLaRow then formatMult(curLaRow.baseMultNum, curLaRow.baseMultDen) else "x1",
-			if nextLaRow then (" → Suivant : " .. formatMult(nextLaRow.baseMultNum, nextLaRow.baseMultDen)) else ""
+			if nextLaRow then (" → " .. formatMult(nextLaRow.baseMultNum, nextLaRow.baseMultDen)) else ""
 		),
-		costStr = nextCosts.lineageAmpLevel or (nextLaRow and nextLaRow.cost),
+		costStr = laCost,
 		ownedOrMax = nextLaRow == nil,
-		accent = hex("#3AD6FF"),
 		upgradeId = "lineageAmpLevel",
 	})
 
-	-- 4. Résonance de Terrain (0 -> 50, jusqu'à Vg+)
+	-- 4. Résonance de terrain (0 -> 50)
 	local curRes = tonumber(up.resonanceLevel) or 0
 	local curResRow = GameConfig.UPGRADES.resonanceLevel[curRes]
 	local nextResRow = GameConfig.UPGRADES.resonanceLevel[curRes + 1]
-	self:_addUpgradeCard(nextOrder(), {
-		title = string.format("⚡ Résonance de Terrain (%d / 50)", curRes),
-		subtitle = string.format(
-			"Multiplicateur global de votre terrain jusqu'aux paliers Dc, Vg et 1e66+ (Actuel : %s%s).",
+	local resCost = nextCosts.resonanceLevel or (nextResRow and nextResRow.cost)
+	self:_applyUpgradeCardState(self.upgCards.resonanceLevel, balanceBi, {
+		title = string.format("Résonance (%d/50)", curRes),
+		desc = string.format(
+			"Gains du terrain  %s%s",
 			if curResRow then formatMult(curResRow.multNum, curResRow.multDen) else "x1",
-			if nextResRow then (" → Suivant : " .. formatMult(nextResRow.multNum, nextResRow.multDen)) else ""
+			if nextResRow then (" → " .. formatMult(nextResRow.multNum, nextResRow.multDen)) else ""
 		),
-		costStr = nextCosts.resonanceLevel or (nextResRow and nextResRow.cost),
+		costStr = resCost,
 		ownedOrMax = nextResRow == nil,
-		accent = hex("#F5C542"),
 		upgradeId = "resonanceLevel",
 	})
 
-	-- Section dédiée : Technologies Post-Dc
-	local postHeader = Instance.new("TextLabel")
-	postHeader.Size = UDim2.new(1, 0, 0, 26)
-	postHeader.BackgroundColor3 = hex("#2A194A")
-	postHeader.Font = Enum.Font.GothamBold
-	postHeader.Text = "✨ Technologies Post-Dc (≥ 1 Dc = 10³³) — Nouvelles mécaniques"
-	postHeader.TextColor3 = hex("#D8B4FE")
-	postHeader.TextScaled = true
-	postHeader.LayoutOrder = nextOrder()
-	postHeader.ZIndex = 23
-	postHeader.Parent = self.scroll
-	addCorner(postHeader, 8)
-	local phc = Instance.new("UITextSizeConstraint")
-	phc.MinTextSize = 10
-	phc.MaxTextSize = 14
-	phc.Parent = postHeader
+	-- Section Technologies post-Dc repliable
+	self.postDcToggle.setText(if self.postDcExpanded then "Technologies post-Dc ▾" else "Technologies post-Dc ›")
+	self.postDcContainer.Visible = self.postDcExpanded
 
-	-- Post-Dc #1 : Seconde Zone de Mutation (1 Dc)
-	local dmz = GameConfig.UPGRADES.dualMutationZone
-	self:_addUpgradeCard(nextOrder(), {
-		title = "🔮 " .. dmz.nameFr .. " (Post-Dc #1)",
-		subtitle = "Débloque la Couveuse Zone 2 (+2.5 % Galaxie, +1.5 % Néant) + Résonance Croisée x10 (jusqu'à x60 avec Galaxie+Néant) sur toute créature à ≥ 2 mutations.",
-		costStr = dmz.unlockCost,
-		ownedOrMax = up.dualMutationZone == true,
-		ownedLabel = "✓ Zone de Double Mutation active",
-		accent = hex("#A66BFF"),
-		upgradeId = "dualMutationZone",
-	})
-
-	-- Post-Dc #2 : Stabilisateur Génétique (100 Dc) + Tiers (1..6)
-	local ts = GameConfig.UPGRADES.traitStabilizer
-	if up.traitStabilizer ~= true then
-		self:_addUpgradeCard(nextOrder(), {
-			title = "🧬 " .. ts.nameFr .. " (Post-Dc #2)",
-			subtitle = "Permet de verrouiller à 100 % un trait hérité (mutation ou Titanesque) au Laboratoire et octroie x25 aux lignées stabilisées (G2+ avec ≥ 2 mutations ou Titanesque).",
-			costStr = ts.unlockCost,
-			ownedOrMax = false,
-			accent = hex("#C084FC"),
-			upgradeId = "traitStabilizer",
+	if self.postDcExpanded then
+		local dmz = GameConfig.UPGRADES.dualMutationZone
+		self:_applyUpgradeCardState(self.upgCards.dualMutationZone, balanceBi, {
+			title = dmz.nameFr .. " (1 Dc)",
+			desc = "Socle 2 · +2,5 % Galaxie et +1,5 % Néant. Résonance ×10 à ×60.",
+			costStr = dmz.unlockCost,
+			ownedOrMax = up.dualMutationZone == true,
+			ownedLabel = "Zone 2 active ✓",
+			upgradeId = "dualMutationZone",
 		})
-	else
-		local curTier = math.max(1, tonumber(up.stabilizerTier) or 1)
-		local curTRow = ts.tiers[curTier]
-		local nextTRow = ts.tiers[curTier + 1]
-		self:_addUpgradeCard(nextOrder(), {
-			title = string.format("🧬 Stabilisateur de Traits — Palier %d / %d", curTier, #ts.tiers),
-			subtitle = string.format(
-				"Bonus lignée stabilisée : %s%s • Frais de fusion réduits (%d s de revenu).",
-				if curTRow then formatMult(curTRow.lineageMultNum, curTRow.lineageMultDen) else "x25",
-				if nextTRow then (" → Suivant : " .. formatMult(nextTRow.lineageMultNum, nextTRow.lineageMultDen)) else "",
-				if curTRow then curTRow.fusionFeeSecondsOfIncome else 30
-			),
-			costStr = nextCosts.stabilizerTier or (nextTRow and nextTRow.cost),
-			ownedOrMax = nextTRow == nil,
-			ownedLabel = "✓ Stabilisateur Palier Max (x8 000)",
-			accent = hex("#C084FC"),
-			upgradeId = "stabilizerTier",
-		})
-	end
 
-	-- Post-Dc #3 : Couveuse Bi-Climat (1 Td)
-	local dci = GameConfig.UPGRADES.dualClimateIncubator
-	self:_addUpgradeCard(nextOrder(), {
-		title = "🌌 " .. dci.nameFr .. " (Post-Dc #3)",
-		subtitle = "Débloque la Tempête Boréale sur votre Balise Météo (Orage + Blizzard + Néant 5 %), booste les Hybrides T2 (x40 à x80) et porte l'Arc Conducteur global à x3 (Orage) / x5 (Boréale) !",
-		costStr = dci.unlockCost,
-		ownedOrMax = up.dualClimateIncubator == true,
-		ownedLabel = "✓ Incubateur Bi-Climat actif",
-		accent = hex("#818CF8"),
-		upgradeId = "dualClimateIncubator",
-	})
-end
-
-----------------------------------------------------------------------
--- ONGLET 3 : MÉTÉO & BALISE LOCALE + MOMENT SIGNATURE ARC CONDUCTEUR
-----------------------------------------------------------------------
-
-function ShopPlotUI:_renderWeatherTab()
-	local profile = self.state.profile
-	local balanceBi = parseBig(profile.coins)
-	local nowSec = tonumber(self.state.serverTime) or os.time()
-	local effW = tostring(self.state.effectiveWeather or self.state.weather or "clear")
-	local globW = tostring(self.state.globalWeather or "clear")
-	local globRem = math.max(0, math.floor(tonumber(self.state.globalWeatherRemaining) or 0))
-	local locRem = math.max(0, math.floor(tonumber(self.state.localWeatherRemaining) or 0))
-	local cdUntil = tonumber(profile.weatherBeaconCooldownUntil) or 0
-	local cdRem = math.max(0, cdUntil - nowSec)
-	local arcActive = self.state.myArcActive == true
-
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
-	end
-
-	local effDef = GameConfig.WEATHER[effW] or GameConfig.WEATHER.clear
-	local globDef = GameConfig.WEATHER[globW] or GameConfig.WEATHER.clear
-
-	-- Statut météo actuel
-	local statusCard = Instance.new("Frame")
-	statusCard.Size = UDim2.new(1, 0, 0, 0)
-	statusCard.AutomaticSize = Enum.AutomaticSize.Y
-	statusCard.BackgroundColor3 = hex("#1E293B")
-	statusCard.LayoutOrder = nextOrder()
-	statusCard.ZIndex = 23
-	statusCard.Parent = self.scroll
-	addCorner(statusCard, 10)
-	addStroke(statusCard, hex(effDef.colorHex), 1.8, 0.2)
-
-	local sp = Instance.new("UIPadding")
-	sp.PaddingLeft = UDim.new(0, 12)
-	sp.PaddingRight = UDim.new(0, 12)
-	sp.PaddingTop = UDim.new(0, 10)
-	sp.PaddingBottom = UDim.new(0, 10)
-	sp.Parent = statusCard
-
-	local statusText = Instance.new("TextLabel")
-	statusText.Size = UDim2.new(1, 0, 0, 0)
-	statusText.AutomaticSize = Enum.AutomaticSize.Y
-	statusText.BackgroundTransparency = 1
-	statusText.Font = Enum.Font.GothamSemibold
-	statusText.Text = string.format(
-		"Météo sur votre terrain : %s%s\n%s\nMétéo globale serveur : %s (prochain changement dans %d s)",
-		effDef.nameFr,
-		if locRem > 0 then (" (Balise locale : " .. tostring(locRem) .. " s)") else " (Cycle naturel)",
-		effDef.description,
-		globDef.nameFr,
-		globRem
-	)
-	statusText.TextColor3 = hex("#F8FAFC")
-	statusText.TextSize = 13
-	statusText.TextWrapped = true
-	statusText.TextXAlignment = Enum.TextXAlignment.Left
-	statusText.ZIndex = 24
-	statusText.Parent = statusCard
-
-	-- Encart explicatif Moment Signature : Arc Conducteur (5 % -> 50 %)
-	local arcCard = Instance.new("Frame")
-	arcCard.Size = UDim2.new(1, 0, 0, 0)
-	arcCard.AutomaticSize = Enum.AutomaticSize.Y
-	arcCard.BackgroundColor3 = if arcActive then hex("#2D250D") else hex("#172033")
-	arcCard.LayoutOrder = nextOrder()
-	arcCard.ZIndex = 23
-	arcCard.Parent = self.scroll
-	addCorner(arcCard, 10)
-	addStroke(arcCard, hex("#FFE14D"), if arcActive then 2.2 else 1.4, 0.15)
-
-	local ap = Instance.new("UIPadding")
-	ap.PaddingLeft = UDim.new(0, 12)
-	ap.PaddingRight = UDim.new(0, 12)
-	ap.PaddingTop = UDim.new(0, 10)
-	ap.PaddingBottom = UDim.new(0, 10)
-	ap.Parent = arcCard
-
-	local arcText = Instance.new("TextLabel")
-	arcText.Size = UDim2.new(1, 0, 0, 0)
-	arcText.AutomaticSize = Enum.AutomaticSize.Y
-	arcText.BackgroundTransparency = 1
-	arcText.Font = Enum.Font.GothamMedium
-	arcText.Text = (if arcActive
-		then "⚡ ARC CONDUCTEUR ACTIF SUR VOTRE TERRAIN !\n"
-		else "⚡ Synergie Signature — L'Arc Conducteur :\n")
-		.. "1. Placez 2 monstres conducteurs (Voltine ⚡, Ferroc ⚡, Foudroche ⚡ ou Pyrotonnerre ⚡) à ≤ 18 studs (+4 studs si un conducteur est Titanesque) autour de votre couveuse (ex. Emplacements #1 et #2).\n"
-		.. "2. Attendez un Orage naturel ou déclenchez un Micro-Orage via votre Balise Météo.\n"
-		.. "3. Effet exact : la chance de mutation Électrique passe de 5 % (Calme) → 15 % (Orage) → 50 % sous Arc Conducteur !"
-	arcText.TextColor3 = if arcActive then hex("#FFE14D") else hex("#E2E8F0")
-	arcText.TextSize = 12
-	arcText.TextWrapped = true
-	arcText.TextXAlignment = Enum.TextXAlignment.Left
-	arcText.ZIndex = 24
-	arcText.Parent = arcCard
-
-	-- Déclencheurs de la Balise Météo locale
-	local bHeader = Instance.new("TextLabel")
-	bHeader.Size = UDim2.new(1, 0, 0, 22)
-	bHeader.BackgroundTransparency = 1
-	bHeader.Font = Enum.Font.GothamBold
-	bHeader.Text = if cdRem > 0
-		then string.format("📡 Balise Météo locale (recharge : %d s)", cdRem)
-		else "📡 Balise Météo locale (prête — n'affecte que votre terrain) :"
-	bHeader.TextColor3 = hex("#7DD3FC")
-	bHeader.TextSize = 13
-	bHeader.TextXAlignment = Enum.TextXAlignment.Left
-	bHeader.LayoutOrder = nextOrder()
-	bHeader.ZIndex = 23
-	bHeader.Parent = self.scroll
-
-	local triggersOrder = {
-		{ id = "storm", title = "⛈ Micro-Orage local", desc = "Active l'Orage sur votre terrain (120 s). Déclenche l'Arc Conducteur -> Électrique 50 % !" },
-		{ id = "blizzard", title = "❄ Micro-Blizzard local", desc = "Active le Blizzard sur votre terrain (120 s) : Givré 30 %, Galaxie 5 %." },
-		{ id = "boreal", title = "🌌 Tempête Boréale (Bi-Climat)", desc = "Post-Dc : combine Orage + Arc Conducteur + Blizzard + Néant 5 % pendant 180 s !" },
-	}
-
-	local dualClimateOwned = profile.upgrades and profile.upgrades.dualClimateIncubator == true
-
-	for _, t in ipairs(triggersOrder) do
-		local cfg = GameConfig.UPGRADES.weatherBeacon.triggers[t.id]
-		local wDef = GameConfig.WEATHER[t.id]
-		local costBi = parseBig(cfg.cost)
-		local requiresBi = cfg.requiresUpgrade == "dualClimateIncubator"
-		local unlocked = (not requiresBi) or dualClimateOwned
-		local canAfford = BigInt.gte(balanceBi, costBi)
-		local canTrigger = unlocked and canAfford and (cdRem <= 0)
-
-		local card = Instance.new("Frame")
-		card.Size = UDim2.new(1, 0, 0, 0)
-		card.AutomaticSize = Enum.AutomaticSize.Y
-		card.BackgroundColor3 = hex("#1E293B")
-		card.LayoutOrder = nextOrder()
-		card.ZIndex = 23
-		card.Parent = self.scroll
-		addCorner(card, 10)
-		addStroke(card, hex(wDef.colorHex), 1.5, 0.25)
-
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft = UDim.new(0, 12)
-		pad.PaddingRight = UDim.new(0, 12)
-		pad.PaddingTop = UDim.new(0, 9)
-		pad.PaddingBottom = UDim.new(0, 10)
-		pad.Parent = card
-
-		local l = Instance.new("UIListLayout")
-		l.FillDirection = Enum.FillDirection.Vertical
-		l.Padding = UDim.new(0, 5)
-		l.Parent = card
-
-		local tl = Instance.new("TextLabel")
-		tl.Size = UDim2.new(1, 0, 0, 20)
-		tl.BackgroundTransparency = 1
-		tl.Font = Enum.Font.GothamBold
-		tl.Text = t.title
-		tl.TextColor3 = hex(wDef.colorHex)
-		tl.TextSize = 14
-		tl.TextXAlignment = Enum.TextXAlignment.Left
-		tl.ZIndex = 24
-		tl.Parent = card
-
-		local dl = Instance.new("TextLabel")
-		dl.Size = UDim2.new(1, 0, 0, 0)
-		dl.AutomaticSize = Enum.AutomaticSize.Y
-		dl.BackgroundTransparency = 1
-		dl.Font = Enum.Font.GothamMedium
-		dl.Text = t.desc
-		dl.TextColor3 = hex("#CBD5E1")
-		dl.TextSize = 12
-		dl.TextWrapped = true
-		dl.TextXAlignment = Enum.TextXAlignment.Left
-		dl.ZIndex = 24
-		dl.Parent = card
-
-		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, 0, 0, 36)
-		btn.BackgroundColor3 = if canTrigger then hex("#0EA5E9") else hex("#334155")
-		btn.Active = canTrigger
-		btn.AutoButtonColor = canTrigger
-		btn.Font = Enum.Font.GothamBold
-		if not unlocked then
-			btn.Text = "🔒 Requiert l'Incubateur Bi-Climat (onglet Terrain, 1 Td)"
-		elseif cdRem > 0 then
-			btn.Text = string.format("Recharge Balise : %d s restantes", cdRem)
+		local ts = GameConfig.UPGRADES.traitStabilizer
+		if up.traitStabilizer ~= true then
+			self:_applyUpgradeCardState(self.upgCards.traitStabilizer, balanceBi, {
+				title = ts.nameFr .. " (100 Dc)",
+				desc = "Verrouille à 100 % un trait au Labo et accorde x25 aux lignées stabilisées.",
+				costStr = ts.unlockCost,
+				ownedOrMax = false,
+				upgradeId = "traitStabilizer",
+			})
 		else
-			btn.Text = string.format("Déclencher — %s pièces", BigInt.formatCompactCeil(costBi))
+			local curTier = math.max(1, tonumber(up.stabilizerTier) or 1)
+			local curTRow = ts.tiers[curTier]
+			local nextTRow = ts.tiers[curTier + 1]
+			self:_applyUpgradeCardState(self.upgCards.traitStabilizer, balanceBi, {
+				title = string.format("Stabilisateur · Palier %d/%d", curTier, #ts.tiers),
+				desc = string.format(
+					"Lignée : %s%s · Frais : %d s de revenu.",
+					if curTRow then formatMult(curTRow.lineageMultNum, curTRow.lineageMultDen) else "x25",
+					if nextTRow then (" → " .. formatMult(nextTRow.lineageMultNum, nextTRow.lineageMultDen)) else "",
+					if curTRow then curTRow.fusionFeeSecondsOfIncome else 30
+				),
+				costStr = nextCosts.stabilizerTier or (nextTRow and nextTRow.cost),
+				ownedOrMax = nextTRow == nil,
+				ownedLabel = "Palier max ✓",
+				upgradeId = "stabilizerTier",
+			})
 		end
-		btn.TextColor3 = if canTrigger then Color3.new(1, 1, 1) else hex("#94A3B8")
-		btn.TextScaled = true
-		btn.ZIndex = 24
-		btn.Parent = card
-		addCorner(btn, 8)
-		local bc = Instance.new("UITextSizeConstraint")
-		bc.MinTextSize = 10
-		bc.MaxTextSize = 13
-		bc.Parent = btn
 
-		btn.MouseButton1Click:Connect(function()
-			if canTrigger then
-				self.callbacks.onActivateBeacon(t.id)
-			end
-		end)
+		local dci = GameConfig.UPGRADES.dualClimateIncubator
+		self:_applyUpgradeCardState(self.upgCards.dualClimateIncubator, balanceBi, {
+			title = dci.nameFr .. " (1 Td)",
+			desc = "Débloque Tempête Boréale (Orage + Blizzard + Néant 5 %) et booste l'Arc (x3 / x5).",
+			costStr = dci.unlockCost,
+			ownedOrMax = up.dualClimateIncubator == true,
+			ownedLabel = "Bi-Climat actif ✓",
+			upgradeId = "dualClimateIncubator",
+		})
 	end
 end
 
 ----------------------------------------------------------------------
--- ONGLET 4 : LÉGENDE DES NOMBRES (K -> Vg -> 1e66+)
+-- API PUBLIQUE & LIBÉRATION DES VIEWPORTS
 ----------------------------------------------------------------------
 
-function ShopPlotUI:_renderLegendTab()
-	local order = 0
-	local function nextOrder(): number
-		order += 1
-		return order
+function ShopPlotUI:_releaseViewports()
+	self.poolEggId = nil
+	clearViewportHolder(self.poolRow)
+	for _, eggId in ipairs(GameConfig.EGG_ORDER) do
+		local tile = self.eggTiles[eggId]
+		if tile and tile.hasPortrait then
+			clearViewportHolder(tile.portraitHost)
+			tile.hasPortrait = false
+		end
+	end
+	clearViewportHolder(self.arcLeftHost)
+	clearViewportHolder(self.arcEggHost)
+	clearViewportHolder(self.arcRightHost)
+	self.lastWeatherVisualSig = ""
+end
+
+function ShopPlotUI:_syncActiveView()
+	for id, handle in pairs(self.navBtns) do
+		local active = (id == self.activeTab)
+		handle.setStyle(if active then "gold" else "notice")
 	end
 
-	local info = Instance.new("TextLabel")
-	info.Size = UDim2.new(1, 0, 0, 0)
-	info.AutomaticSize = Enum.AutomaticSize.Y
-	info.BackgroundColor3 = hex("#1E293B")
-	info.Font = Enum.Font.GothamMedium
-	info.Text = "🔢 Échelle courte des grands nombres de MixAMonster\n• Votre solde et vos revenus sont tronqués vers le bas (jamais surestimés).\n• Les coûts sont arrondis vers le haut : si votre solde affiché dépasse le coût, l'achat est garanti.\n• Cliquez sur votre solde en haut de l'écran pour afficher sa valeur exacte."
-	info.TextColor3 = hex("#E2E8F0")
-	info.TextSize = 12
-	info.TextWrapped = true
-	info.TextXAlignment = Enum.TextXAlignment.Left
-	info.LayoutOrder = nextOrder()
-	info.ZIndex = 23
-	info.Parent = self.scroll
-	addCorner(info, 10)
-	local ip = Instance.new("UIPadding")
-	ip.PaddingLeft = UDim.new(0, 10)
-	ip.PaddingRight = UDim.new(0, 10)
-	ip.PaddingTop = UDim.new(0, 8)
-	ip.PaddingBottom = UDim.new(0, 8)
-	ip.Parent = info
+	local titleText = if self.activeTab == "weather"
+		then "Météo"
+		elseif self.activeTab == "upgrades" then "Terrain"
+		else "Boutique"
+	UIThemeV3.setOutlinedTitleText(self.titleLbl, self.titleShadow, titleText)
 
-	local grid = Instance.new("Frame")
-	grid.Size = UDim2.new(1, 0, 0, 0)
-	grid.AutomaticSize = Enum.AutomaticSize.Y
-	grid.BackgroundTransparency = 1
-	grid.LayoutOrder = nextOrder()
-	grid.ZIndex = 23
-	grid.Parent = self.scroll
+	self.eggsPage.Visible = (self.activeTab == "eggs")
+	self.weatherPage.Visible = (self.activeTab == "weather")
+	self.upgradesPage.Visible = (self.activeTab == "upgrades")
 
-	local gL = Instance.new("UIGridLayout")
-	gL.CellSize = UDim2.new(0.5, -5, 0, 32)
-	gL.CellPadding = UDim2.new(0, 6, 0, 6)
-	gL.SortOrder = Enum.SortOrder.LayoutOrder
-	gL.Parent = grid
+	if not self.state or not self.state.profile then
+		return
+	end
+	if self.activeTab == "eggs" then
+		self:_updateEggsInPlace()
+	elseif self.activeTab == "weather" then
+		self:_updateWeatherInPlace()
+	else
+		self:_updateUpgradesInPlace()
+	end
+end
 
-	for idx, entry in ipairs(BigInt.SUFFIX_TABLE) do
-		local highlight = (entry.suffix == "Dc" or entry.suffix == "Td" or entry.suffix == "Vg")
-		local row = Instance.new("TextLabel")
-		row.LayoutOrder = idx
-		row.BackgroundColor3 = if highlight then hex("#2A194A") else hex("#1E293B")
-		row.Font = Enum.Font.GothamBold
-		row.Text = string.format("  %s  =  10^%d  (%s)", entry.suffix, entry.power, entry.nameFr)
-		row.TextColor3 = if highlight then hex("#FDE68A") else hex("#E2E8F0")
-		row.TextScaled = true
-		row.TextXAlignment = Enum.TextXAlignment.Left
-		row.ZIndex = 24
-		row.Parent = grid
-		addCorner(row, 7)
-		local rc = Instance.new("UITextSizeConstraint")
-		rc.MinTextSize = 9
-		rc.MaxTextSize = 12
-		rc.Parent = row
+function ShopPlotUI:isOpen(): boolean
+	return self.overlay.Visible
+end
+
+function ShopPlotUI:open(state: { [string]: any }, tabName: string?, context: { [string]: any }?)
+	local wasOpen = self.overlay.Visible
+	self.state = state
+
+
+
+	if tabName == "eggs" or tabName == "upgrades" or tabName == "weather" then
+		self.activeTab = tabName
+	elseif tabName ~= nil then
+		self.activeTab = "eggs"
 	end
 
-	local sciCard = Instance.new("TextLabel")
-	sciCard.Size = UDim2.new(1, 0, 0, 38)
-	sciCard.BackgroundColor3 = hex("#1E3A5F")
-	sciCard.Font = Enum.Font.GothamBold
-	sciCard.Text = "🚀 Dès 10^66 : notation scientifique normalisée à 3 chiffres (ex. 1e66, 2.45e72, 9.99e99)"
-	sciCard.TextColor3 = hex("#7DD3FC")
-	sciCard.TextScaled = true
-	sciCard.LayoutOrder = nextOrder()
-	sciCard.ZIndex = 23
-	sciCard.Parent = self.scroll
-	addCorner(sciCard, 8)
-	local sc = Instance.new("UITextSizeConstraint")
-	sc.MinTextSize = 10
-	sc.MaxTextSize = 13
-	sc.Parent = sciCard
+	if type(context) == "table" then
+		if type(context.selectEggId) == "string" and GameConfig.EGGS[context.selectEggId] then
+			self.selectedEggId = context.selectEggId
+		end
+		if context.expandPostDc == true then
+			self.postDcExpanded = true
+		end
+	end
+
+	self.overlay.Visible = true
+	if not wasOpen and self.callbacks.onModalVisibilityChanged then
+		self.callbacks.onModalVisibilityChanged(true)
+	end
+	self:_syncActiveView()
+end
+
+function ShopPlotUI:close()
+	if not self.overlay.Visible then
+		return
+	end
+	self.overlay.Visible = false
+
+	self:_releaseViewports()
+	if self.callbacks.onModalVisibilityChanged then
+		self.callbacks.onModalVisibilityChanged(false)
+	end
+	self.callbacks.onClosed()
+end
+
+function ShopPlotUI:updateState(state: { [string]: any }, _forceRebuild: boolean?)
+	self.state = state
+	if not self.overlay.Visible or not state or not state.profile then
+		return
+	end
+	-- Mise à jour 100 % incrémentale en place : préserve selectedEggId, CanvasPosition et viewports
+	if self.activeTab == "eggs" then
+		self:_updateEggsInPlace()
+	elseif self.activeTab == "weather" then
+		self:_updateWeatherInPlace()
+	elseif self.activeTab == "upgrades" then
+		self:_updateUpgradesInPlace()
+	end
 end
 
 return ShopPlotUI

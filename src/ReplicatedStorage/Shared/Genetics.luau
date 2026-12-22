@@ -267,10 +267,10 @@ end
 
 -- Retourne (numBig, denSmall) de la contribution de base d'une creature AVANT multiplicateurs globaux.
 -- Tous les denominateurs divisent exactement COMMON_CREATURE_DEN = 2_000_000.
-local function computeCreatureBaseFraction(creature: any, profile: any?): (BigIntType, number)
+local function computeCreatureBaseFraction(creature: any, profile: any?): (BigIntType, number, BigIntType)
 	local spDef = GameConfig.SPECIES[creature.speciesId]
 	if not spDef then
-		return BigInt.zero(), 1
+		return BigInt.zero(), 1, BigInt.zero()
 	end
 
 	local num = BigInt.fromString(spDef.baseCoinsPerSec)
@@ -309,6 +309,13 @@ local function computeCreatureBaseFraction(creature: any, profile: any?): (BigIn
 	if effGen > 1 then
 		num = BigInt.mulSmall(num, genCfg.perGenerationDen + genCfg.perGenerationNum * (effGen - 1))
 		den *= genCfg.perGenerationDen
+	end
+
+	-- Chaque niveau ajoute 10 % du rendement initial, arrondi à la pièce supérieure.
+	local step = BigInt.mulDivCeil(num, 1, den * 10)
+	local level = math.clamp(creature.level or 1, 1, GameConfig.MAX_CREATURE_LEVEL)
+	if level > 1 then
+		num = BigInt.add(num, BigInt.mulSmall(step, (level - 1) * den))
 	end
 
 	-- 5. Bonus post-Dc lies a la creature
@@ -373,7 +380,12 @@ local function computeCreatureBaseFraction(creature: any, profile: any?): (BigIn
 		end
 	end
 
-	return num, den
+	return num, den, step
+end
+
+function Genetics.levelCost(creature: any): BigIntType
+	local _, _, step = computeCreatureBaseFraction(creature, nil)
+	return BigInt.mulSmall(step, 30 * (creature.level or 1))
 end
 
 -- Retourne (gNumBig, gDenSmall) des multiplicateurs globaux du terrain.

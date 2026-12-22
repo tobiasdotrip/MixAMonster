@@ -252,7 +252,8 @@ function PlotService.teleportPlayerToPlot(player: Player)
 	end
 	local hrp = character:FindFirstChild("HumanoidRootPart")
 	if hrp and hrp:IsA("BasePart") then
-		local spawnOffset = CFrame.new(0, 4, 21)
+		local spawnOffset = pData.spawnLocalCFrame
+			or CFrame.lookAt(Vector3.new(5.5, 4, 13.5), Vector3.new(-1.5, 2.0, 2.0))
 		hrp.CFrame = pData.origin * spawnOffset
 	end
 end
@@ -304,7 +305,7 @@ end
 
 -- Calcul geometrique strictement autoritaire des arcs conducteurs.
 -- Conditions : meteo effective == "storm" ou "boreal", 2 creatures conductrices placees a distance <= 18 studs
--- (ou <= 22 si au moins une est Titanic), et couveuse debloquee a <= 12 studs du milieu du segment.
+-- (ou <= 22 si au moins une est Titanic), et oeuf a <= 16 studs du milieu du segment.
 function PlotService.recomputeConductiveArc(plotIndex: number, profile: any, effectiveWeather: string): ArcState
 	local prev = plotArcStates[plotIndex]
 	local nextState = makeInactiveArcState(plotIndex)
@@ -324,7 +325,6 @@ function PlotService.recomputeConductiveArc(plotIndex: number, profile: any, eff
 			end
 		end
 
-		local maxInc = if profile.upgrades.dualMutationZone == true then 2 else 1
 		local chargedIncubators: { [number]: boolean } = {}
 		local bestPairA: string? = nil
 		local bestPairB: string? = nil
@@ -343,10 +343,11 @@ function PlotService.recomputeConductiveArc(plotIndex: number, profile: any, eff
 				if dist <= maxDist then
 					local mid = (a.pos + b.pos) * 0.5
 					local pairCoversInc = false
-					for incIdx = 1, maxInc do
-						local incPos = GameConfig.INCUBATOR_OFFSETS[incIdx]
-						if incPos and (mid - incPos).Magnitude <= GameConfig.ARC_INCUBATOR_RADIUS then
-							chargedIncubators[incIdx] = true
+					for _,egg in profile.pendingEggs do
+						local slot = egg.slotIndex
+						local pos = slot and GameConfig.PLOT_SLOT_OFFSETS[slot]
+						if pos and (mid - pos).Magnitude <= GameConfig.ARC_EGG_RADIUS then
+							chargedIncubators[slot] = true
 							pairCoversInc = true
 						end
 					end
@@ -371,10 +372,10 @@ function PlotService.recomputeConductiveArc(plotIndex: number, profile: any, eff
 			nextState.bonusElectricPct = if bestCoversInc then 35 else 0
 			nextState.chargedIncubators = chargedIncubators
 
-			-- Persister l'etat charge sur les oeufs actuellement dans une couveuse sous arc
+			-- Persister l'etat charge sur les oeufs actuellement sur un socle sous arc
 			if profile.pendingEggs then
 				for _, egg in ipairs(profile.pendingEggs) do
-					if egg.placedInIncubator ~= nil and chargedIncubators[egg.placedInIncubator] == true then
+					if egg.slotIndex ~= nil and chargedIncubators[egg.slotIndex] == true then
 						egg.arcChargedSnapshot = true
 					end
 				end
@@ -411,12 +412,8 @@ function PlotService.syncPlotVisuals(plotIndex: number, profile: any, effectiveW
 			end
 		end
 	end
-	if pData.incubatorParts then
-		local inc2 = pData.incubatorParts[2]
-		if inc2 and inc2:IsA("BasePart") then
-			inc2:SetAttribute("Unlocked", profile.upgrades.dualMutationZone == true)
-			inc2:SetAttribute("OwnerUserId", ownerUserId)
-		end
+	if worldDataRef and typeof(worldDataRef.updatePlotUpgradesVisuals) == "function" then
+		pcall(worldDataRef.updatePlotUpgradesVisuals, pData, profile)
 	end
 
 	if not visuals then
@@ -467,14 +464,14 @@ function PlotService.syncPlotVisuals(plotIndex: number, profile: any, effectiveW
 		end
 	end
 
-	-- Reconstruire les modeles d'oeufs en couveuse
+	-- Reconstruire les modeles d'oeufs sur socle
 	local eggMap = spawnedEggModels[plotIndex]
 	local arcState = plotArcStates[plotIndex]
 	for _, egg in ipairs(profile.pendingEggs) do
-		if egg.placedInIncubator ~= nil then
-			local incIdx = egg.placedInIncubator
-			local incPart = if pData.incubatorParts then pData.incubatorParts[incIdx] else nil
-			local offset = GameConfig.INCUBATOR_OFFSETS[incIdx]
+		if egg.slotIndex ~= nil then
+			local incIdx = egg.slotIndex
+			local incPart = if pData.slotParts then pData.slotParts[incIdx] else nil
+			local offset = GameConfig.PLOT_SLOT_OFFSETS[incIdx]
 			local targetCF: CFrame
 			if incPart and incPart:IsA("BasePart") then
 				targetCF = incPart.CFrame * CFrame.new(0, incPart.Size.Y * 0.5 + 0.2, 0)
@@ -488,11 +485,14 @@ function PlotService.syncPlotVisuals(plotIndex: number, profile: any, effectiveW
 				or (arcState ~= nil and arcState.active and arcState.chargedIncubators[incIdx] == true)
 			local ok, model = pcall(visuals.createEggModel, egg.eggId, isCharged)
 			if ok and model and typeof(model) == "Instance" and model:IsA("Model") then
+				local eggDef = GameConfig.EGGS[egg.eggId]
+				local incDur = egg.duration or eggDef.incubationSeconds
 				model.Name = egg.eggInstanceId
 				model:SetAttribute("EggInstanceId", egg.eggInstanceId)
 				model:SetAttribute("EggId", egg.eggId)
-				model:SetAttribute("IncubatorIndex", incIdx)
+				model:SetAttribute("SlotIndex", incIdx)
 				model:SetAttribute("ReadyAt", egg.readyAt)
+				model:SetAttribute("IncubationDuration", incDur)
 				model:SetAttribute("OwnerUserId", ownerUserId)
 				model:SetAttribute("ArcCharged", isCharged)
 				model:PivotTo(targetCF)
@@ -557,6 +557,9 @@ function PlotService.placeCreature(
 			return { ok = false, code = "ERR_SLOT_LOCKED" }
 		end
 
+		if GameConfig.eggOnSlot(profile, slotIndex) then
+			return { ok = false, code = "ERR_SLOT_TAKEN" }
+		end
 		local oldSlot = creature.slotIndex
 		local occupant = findCreatureOnSlot(profile, slotIndex)
 		if occupant and occupant.id ~= creature.id then

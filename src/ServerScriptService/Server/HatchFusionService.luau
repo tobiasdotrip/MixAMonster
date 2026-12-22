@@ -74,14 +74,8 @@ function HatchFusionService.clearPlayerCache(userId: number)
 end
 
 local function findFirstFreePlotSlot(profile: any): number?
-	local occupied: { [number]: boolean } = {}
-	for _, cr in ipairs(profile.creatures) do
-		if cr.slotIndex ~= nil then
-			occupied[cr.slotIndex] = true
-		end
-	end
 	for slot = 1, profile.upgrades.plotSlots do
-		if not occupied[slot] then
+		if GameConfig.slotFree(profile,slot) then
 			return slot
 		end
 	end
@@ -305,7 +299,7 @@ function HatchFusionService.hatchEgg(
 		if not eggIdx or not eggObj then
 			return { ok = false, code = "ERR_EGG_NOT_FOUND" }
 		end
-		if eggObj.placedInIncubator == nil then
+		if eggObj.slotIndex == nil then
 			return { ok = false, code = "ERR_EGG_NOT_INCUBATING" }
 		end
 		if (eggObj.readyAt or 0) > now then
@@ -316,9 +310,9 @@ function HatchFusionService.hatchEgg(
 			}
 		end
 
-		local incSlot = eggObj.placedInIncubator :: number
+		local incSlot = eggObj.slotIndex :: number
 		local arcCharged = (eggObj.arcChargedSnapshot == true) or (ctx.arcChargedForIncubator == true)
-		local inZone2 = (incSlot == 2)
+		local inZone2 = incSlot == 2 and profile.upgrades.dualMutationZone == true
 
 		local rolled = Genetics.rollHatch(eggObj.eggId, {
 			weather = effectiveWeather,
@@ -337,11 +331,11 @@ function HatchFusionService.hatchEgg(
 		table.remove(profile.pendingEggs, eggIdx)
 
 		local okMut, mutErr = pcall(function()
-			-- Placement automatique sur le premier slot libre ou en inventaire (aucune perte !)
-			local freeSlot = findFirstFreePlotSlot(profile)
+			local freeSlot = if GameConfig.slotFree(profile, incSlot) then incSlot else findFirstFreePlotSlot(profile)
 			local placementStatus = if freeSlot ~= nil then "PLACED_ON_PLOT" else "INVENTORY_PLOT_FULL"
 
 			local newCreature = {
+				level = 1,
 				id = nextCreatureId(userId),
 				speciesId = rolled.speciesId,
 				mutations = rolled.mutations,
@@ -359,16 +353,8 @@ function HatchFusionService.hatchEgg(
 
 			local isNewSpecies = recordDiscovery(profile, newCreature, now, nil)
 
-			-- Progression tutoriel non bloquante (active automatiquement le 2e oeuf gratuit apres le 1er)
 			if profile.tutorial.step == 0 then
 				profile.tutorial.step = 1
-				for _, pending in ipairs(profile.pendingEggs) do
-					if pending.placedInIncubator == nil then
-						pending.placedInIncubator = 1
-						pending.readyAt = now + 8
-						break
-					end
-				end
 			elseif profile.tutorial.step == 1 then
 				profile.tutorial.step = 2
 			end
@@ -637,6 +623,7 @@ function HatchFusionService.fuseCreatures(
 			speciesId = rolled.speciesId,
 			mutations = rolled.mutations,
 			size = rolled.size,
+			level=1,
 			generation = rolled.generation,
 			parentIds = rolled.parentIds,
 			parentSpecies = rolled.parentSpecies,

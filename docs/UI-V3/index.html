@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MixAMonster · Galerie V3</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:94%;max-width:1750px;background:#102234;color:#fffbea;font:16px/1.5 system-ui}header{margin:32px 0}h1,h2{letter-spacing:-.04em;line-height:1.13}h1{font-size:clamp(34px,4.6vw,68px);margin:8px 0 16px}h2{font-size:clamp(22px,2.1vw,36px);margin:4px 0 10px}p{color:#c3d6e5;max-width:860px;margin:6px 0 18px}small{color:#80eeef;font:700 13px monospace;letter-spacing:1px}nav{display:flex;flex-wrap:wrap;gap:8px;position:sticky;top:0;padding:12px 0;background:#102234f7;z-index:1}button{border:1px solid #54718c;border-radius:12px;background:#173650;color:white;font:650 15px system-ui;cursor:pointer;min-height:44px;padding:8px 15px}button:hover,button[aria-pressed=true]{background:#ffd450;color:#122539}article{padding:32px 0;border-top:1px solid #39536d}section{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}a{color:#ffdc73;text-decoration:none}a span{display:block;color:#fffbea;font-weight:650;margin-bottom:8px}.view{aspect-ratio:16/9;display:grid;place-items:center;overflow:hidden;border-radius:12px;background:#091622;cursor:zoom-in}.view img{width:100%;height:100%;object-fit:contain;min-height:0}.target{background:url(Planche.png);background-size:201.041667% 405.555556%}footer{margin-bottom:60px} @media(max-width:850px){section{grid-template-columns:1fr}nav{position:static}article{padding:18px 0}}
+</style>
+<header><small>MIXAMONSTER / STUDIO</small><h1>Du nid au premier hybride</h1>
+<p>Huit écrans en situation. Compare la V2, la cible illustrée et la V3 sur iPhone 7 simulé, ou regarde la V3 sur trois formats. Chaque image ouvre son fichier original.</p>
+<a href="Planche.png">Voir la planche de conception ↗</a></header>
+<nav><button aria-pressed="true" onclick="show(false)">V2 · Maquette · V3</button><button aria-pressed="false" onclick="show(true)">V3 sur trois écrans</button></nav>
+<main></main>
+<footer><small>LECTURE DES CAPTURES</small><p>La V2 provient de la galerie de la précédente refonte. Les dessins proviennent de la maquette 2D. Les captures V3 montrent les modèles procéduraux de Roblox Studio en Play. Les tirages, la météo, la durée de la session et les revenus diffèrent selon le profil. Le simulateur reçoit des clics. Ces vues ne prouvent pas le fonctionnement du multitouch physique.</p></footer>
+<script>
+const rows=[
+['Le nid','01–08','La caméra cadre la coque dès que le personnage et le terrain sont chargés. Les raccourcis latéraux dégagent le centre et laissent les coins inférieurs aux contrôles Roblox.'],
+['La première éclosion','17–24','Le personnage 3D occupe la place de l’œuf. Le compte à rebours continue pendant la découverte. On peut revenir au nid ou faire éclore le second œuf dès qu’il est prêt.'],
+['Choisir les parents','25–32, 48','La silhouette, les deux parents et l’action tiennent dans la même vue. Le détail des probabilités reste accessible avant la confirmation.'],
+['Pinflamme','19–24, 41–45','La fiche montre le gain individuel puis la variation nette du terrain. La maquette prévoit une version givrée. La V3 présente le vrai résultat de chaque fusion.'],
+['Choisir le prochain œuf','09–16','Les coques se comparent côte à côte. Les deux portraits de la sélection portent leurs chances et le prix apparaît sur la commande.'],
+['Le sac','33, 37–40','Une seule fiche donne accès à la protection, au laboratoire et au placement. Le terrain n’a qu’un occupant après la première fusion.'],
+['Le carnet','34–36','Les douze formes tiennent dans la grille. La fiche distingue les découvertes des individus encore disponibles. Les recettes ont leur propre onglet.'],
+['Prévoir la charge','41–47','Les silhouettes représentent les conducteurs manquants. Cette vue montre la prévision, pas une mutation obtenue. La balise indique son prix ou le montant manquant.']
+]
+function show(devices){
+ document.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===Number(devices))))
+ document.querySelector('main').innerHTML=rows.map(([t,r,p],i)=>{
+ const n=i+1
+ const shot=(label,file)=>`<a href="${file}.jpg" target="_blank"><span>${label}</span><div class="view"><img src="${file}.jpg" alt="${t} · ${label}"></div></a>`
+ const target=`<a href="Planche.png" target="_blank"><span>Maquette 2D</span><div role="img" aria-label="Cible · ${t}" class="view target" style="background-position:${i%2*100}% ${Math.floor(i/2)*100/3}%"></div></a>`
+ const mobile=shot('V3 · iPhone 7','mob'+n)
+ return `<article><small>0${n} / RÉF. ${r}</small><h2>${t}</h2><p>${p}</p><section>${devices?mobile+shot('V3 · iPhone 17 Pro','max'+n)+shot('V3 · Ordinateur','pc'+n):shot('V2 · iPhone 7','v2-'+n)+target+mobile}</section></article>`
+ }).join('')
+}
+show(false)
+</script>
+</html>

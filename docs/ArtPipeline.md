@@ -1,5 +1,7 @@
 # MixAMonster — Pipeline Artistique & Import Roblox (Condensé)
 
+Pour les douze créatures et les trois œufs de la V6, consulter [les modèles livrés et leur intégration](../assets/Meshy/README.md). Le manifeste initial décrit les pistes de conception.
+
 Ce guide résume le strict nécessaire pour transformer vos images [NanoBanana3.md](NanoBanana3.md) en modèles 3D Roblox conformes à [AssetManifest.csv](AssetManifest.csv) sans casser la logique existante.
 
 ## 1. Direction visuelle & Échelle

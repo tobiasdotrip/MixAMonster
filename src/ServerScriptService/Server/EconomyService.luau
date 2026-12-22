@@ -166,7 +166,7 @@ function EconomyService.tickIncome(
 	return earned, perSec
 end
 
--- Duree effective d'incubation en secondes (couveuse + bonus Tiny sur le terrain).
+-- Duree effective d'incubation en secondes (amelioration + bonus Tiny sur le terrain).
 function EconomyService.getEffectiveHatchSeconds(profile: any, eggId: string, isSafetyFallback: boolean?): number
 	local eggDef = GameConfig.EGGS[eggId]
 	if not eggDef then
@@ -191,21 +191,54 @@ function EconomyService.getEffectiveHatchSeconds(profile: any, eggId: string, is
 	return math.max(3, eff)
 end
 
--- Trouve le premier emplacement de couveuse libre (1, ou 2 si dualMutationZone debloque).
-local function findFreeIncubatorSlot(profile: any): number?
-	local maxInc = if profile.upgrades.dualMutationZone == true then 2 else 1
-	local used: { [number]: boolean } = {}
-	for _, egg in ipairs(profile.pendingEggs) do
-		if egg.placedInIncubator ~= nil then
-			used[egg.placedInIncubator] = true
+function EconomyService.levelUp(profile: any, id: string, expected: number): TxResponse
+	for _, cr in profile.creatures do
+		if cr.id ~= id then
+			continue
 		end
-	end
-	for slot = 1, maxInc do
-		if not used[slot] then
-			return slot
+		local level = cr.level or 1
+		if level >= GameConfig.MAX_CREATURE_LEVEL then
+			return { ok = false, code = "ERR_MAX_LEVEL" }
 		end
+		if level ~= expected then
+			return { ok = false, code = "ERR_LEVEL_CHANGED" }
+		end
+		local cost = Genetics.levelCost(cr)
+		local paid, code = EconomyService.trySpend(profile, BigInt.toString(cost))
+		if not paid then
+			return { ok = false, code = code }
+		end
+		cr.level = level + 1
+		return { ok = true, code = "OK", data = { level = cr.level } }
 	end
-	return nil
+	return { ok = false, code = "ERR_CREATURE_NOT_FOUND" }
+end
+
+function EconomyService.placeEgg(profile: any, eggId: string, slot: number, now: number): TxResponse
+	if typeof(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > profile.upgrades.plotSlots then
+		return { ok = false, code = "ERR_SLOT_LOCKED" }
+	end
+	for _, egg in profile.pendingEggs do
+		if egg.eggInstanceId ~= eggId then
+			continue
+		end
+		if egg.slotIndex then
+			return { ok = false, code = "ERR_EGG_PLACED" }
+		end
+		if not GameConfig.slotFree(profile, slot) then
+			return { ok = false, code = "ERR_SLOT_TAKEN" }
+		end
+		egg.slotIndex = slot
+		egg.quickSlot = nil
+		egg.readyAt = now + (egg.duration or EconomyService.getEffectiveHatchSeconds(profile, egg.eggId, false))
+		for _, waiting in profile.pendingEggs do
+			if not waiting.slotIndex and not waiting.quickSlot then
+				waiting.quickSlot = GameConfig.freeEggKey(profile.pendingEggs)
+			end
+		end
+		return { ok = true, code = "OK", data = { egg = egg } }
+	end
+	return { ok = false, code = "ERR_EGG_NOT_FOUND" }
 end
 
 -- Achat d'un oeuf (avec filet de securite anti-softlock gratuit sur egg_meadow).
@@ -221,15 +254,14 @@ function EconomyService.buyEgg(
 		return cached
 	end
 
-	local now = nowOverride or os.time()
 	if typeof(eggId) ~= "string" or not GameConfig.EGGS[eggId] then
 		return { ok = false, code = "ERR_INVALID_EGG" }
 	end
 	local eggDef = GameConfig.EGGS[eggId]
 
-	local freeIncSlot = findFreeIncubatorSlot(profile)
-	if not freeIncSlot then
-		return { ok = false, code = "ERR_INCUBATORS_FULL" }
+	local key = GameConfig.freeEggKey(profile.pendingEggs)
+	if not key then
+		return { ok = false, code = "ERR_EGG_BAR_FULL" }
 	end
 
 	-- Filet de securite anti-softlock : 0 creature + 0 oeuf + balance < prix egg_meadow -> gratuit (5s)
@@ -251,8 +283,9 @@ function EconomyService.buyEgg(
 	local newEgg = {
 		eggInstanceId = nextEggInstanceId(userId),
 		eggId = eggId,
-		placedInIncubator = freeIncSlot,
-		readyAt = now + duration,
+		quickSlot = key,
+		duration = duration,
+		readyAt = 0,
 		guaranteedSpecies = nil,
 		arcChargedSnapshot = false,
 	}

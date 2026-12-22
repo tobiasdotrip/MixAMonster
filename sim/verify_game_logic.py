@@ -673,7 +673,7 @@ def verify_cross_consistency() -> Tuple[dict, dict]:
            len(up_mismatches) == 0,
            "100 % des coûts & multiplicateurs Luau identiques à EconomyTables.json (jusqu'à 3e66)" if not up_mismatches else "; ".join(up_mismatches))
 
-    # 2.6 Géométrie 12 emplacements + 2 couveuses : GameConfig.luau vs ContentTables.json
+    # 2.6 Géométrie 12 socles + barre : GameConfig.luau vs ContentTables.json
     gc_slot_offsets = {
         int(m.group(1)): (int(m.group(2)), int(m.group(3)), int(m.group(4)))
         for m in re.finditer(r"\[(\d+)\]\s*=\s*Vector3\.new\((-?\d+),\s*(-?\d+),\s*(-?\d+)\)",
@@ -683,22 +683,15 @@ def verify_cross_consistency() -> Tuple[dict, dict]:
         s["slotIndex"]: (s["offset"]["x"], s["offset"]["y"], s["offset"]["z"])
         for s in content["plotSlotOffsets"]["slots"]
     }
-    gc_inc_offsets = {
-        int(m.group(1)): (int(m.group(2)), int(m.group(3)), int(m.group(4)))
-        for m in re.finditer(r"\[(\d+)\]\s*=\s*Vector3\.new\((-?\d+),\s*(-?\d+),\s*(-?\d+)\)",
-                             re.search(r"INCUBATOR_OFFSETS\s*=\s*table\.freeze\(\{(.*?)\}\)", gc_src, re.S).group(1))
-    }
-    ct_inc_offsets = {
-        i["incubatorIndex"]: (i["offset"]["x"], i["offset"]["y"], i["offset"]["z"])
-        for i in content["plotSlotOffsets"]["incubators"]
-    }
-    geom_ok = (gc_slot_offsets == ct_slot_offsets) and (gc_inc_offsets == ct_inc_offsets)
-    record(sec, "Géométrie 12 slots + 2 couveuses (GameConfig.luau ↔ ContentTables.json)", geom_ok,
-           "12/12 slots et 2/2 couveuses strictement identiques" if geom_ok else f"Diff: slots={gc_slot_offsets != ct_slot_offsets}, inc={gc_inc_offsets != ct_inc_offsets}")
+    layout=content["plotSlotOffsets"]
+    geom_ok = gc_slot_offsets == ct_slot_offsets and len(ct_slot_offsets)==12 and layout["eggBarSize"]==5
+    geom_ok = geom_ok and int(re.search(r"EGG_BAR_SIZE\s*=\s*(\d+)",gc_src).group(1))==layout["eggBarSize"]
+    geom_ok = geom_ok and int(re.search(r"ARC_EGG_RADIUS\s*=\s*(\d+)",gc_src).group(1))==layout["arcRules"]["eggRadiusStuds"]
+    record(sec, "12 socles, barre d’œufs et rayon de charge",geom_ok,"Géométrie et capacité du terrain")
 
-    # 2.7 Vérification NetProtocol (12 RF + 4 RE) & wiring Main.server.luau
+    # 2.7 Vérification NetProtocol (14 RF + 4 RE) & wiring Main.server.luau
     expected_rf = {
-        "RF_GetState", "RF_HatchEgg", "RF_BuyEgg", "RF_PlaceCreature", "RF_MoveCreatureSlot",
+        "RF_GetState", "RF_HatchEgg", "RF_BuyEgg", "RF_PlaceEgg", "RF_LevelUp", "RF_PlaceCreature", "RF_MoveCreatureSlot",
         "RF_ToggleLock", "RF_PreviewFusion", "RF_FuseCreatures", "RF_BuyUpgrade",
         "RF_ActivateWeatherBeacon", "RF_InspectNeighborPlot", "RF_UpdateSettings",
     }
@@ -708,8 +701,8 @@ def verify_cross_consistency() -> Tuple[dict, dict]:
     wired_rf_keys = set(re.findall(r"NetProtocol\.RF\.([A-Za-z]+)\)\.OnServerInvoke", main_srv_src))
     net_rf_keys = set(re.findall(r"([A-Za-z]+)\s*=\s*\"RF_", net_src))
     net_ok = (found_rf == expected_rf) and (found_re == expected_re) and (wired_rf_keys == net_rf_keys)
-    record(sec, "NetProtocol (12 RF + 4 RE) & handlers Main.server.luau", net_ok,
-           "12/12 RF câblés côté serveur + 4/4 RE conformes à CONTRACTS.md" if net_ok else f"RF={found_rf ^ expected_rf}, wired={net_rf_keys ^ wired_rf_keys}")
+    record(sec, "NetProtocol (14 RF + 4 RE) & handlers Main.server.luau", net_ok,
+           "14/14 RF câblés côté serveur + 4/4 RE conformes à CONTRACTS.md" if net_ok else f"RF={found_rf ^ expected_rf}, wired={net_rf_keys ^ wired_rf_keys}")
 
     # 2.8 Vérification sim_results.json (15/15 runs atteignent 1e66)
     runs = sim_res.get("runs", [])
@@ -818,8 +811,7 @@ def verify_genetics_and_accessibility(content: dict, econ: dict) -> None:
 
     # 3.3 Géométrie terrain : espacement Titanic <= 6.5 studs & calculs d'arc conducteur
     slots = {s["slotIndex"]: (s["offset"]["x"], s["offset"]["y"], s["offset"]["z"]) for s in content["plotSlotOffsets"]["slots"]}
-    incs = {i["incubatorIndex"]: (i["offset"]["x"], i["offset"]["y"], i["offset"]["z"]) for i in content["plotSlotOffsets"]["incubators"]}
-
+    radius=content["plotSlotOffsets"]["arcRules"]["eggRadiusStuds"]
     def dist3(a: Tuple[float, float, float], b: Tuple[float, float, float]) -> float:
         return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 + (a[2] - b[2]) ** 2)
 
@@ -828,31 +820,29 @@ def verify_genetics_and_accessibility(content: dict, econ: dict) -> None:
         for i in range(1, 13)
         for j in range(i + 1, 13)
     )
-    # Slots 1 & 2 autour incubator_1 : dist = 14 <= 18, mid = (0,0,7), dist to inc1 = 7 <= 12
     d12 = dist3(slots[1], slots[2])
     mid12 = tuple((slots[1][k] + slots[2][k]) * 0.5 for k in range(3))
-    d_mid12_inc1 = dist3(mid12, incs[1])
+    d_mid12_slot3 = dist3(mid12, slots[3])
 
     # Slots 1 & 4 (diagonale) : dist = 19.799 (> 18 Normal, <= 22 Titanic)
     d14 = dist3(slots[1], slots[4])
 
-    # Slots 9 & 10 autour incubator_2 : dist = 16 <= 18, mid = (0,0,-21) == inc2
     d910 = dist3(slots[9], slots[10])
     mid910 = tuple((slots[9][k] + slots[10][k]) * 0.5 for k in range(3))
-    d_mid910_inc2 = dist3(mid910, incs[2])
+    d_mid910_slot8 = dist3(mid910, slots[8])
 
     # Slots 11 & 12 : dist = 34 > 22 (trop loin même avec Titanic)
     d1112 = dist3(slots[11], slots[12])
 
     geom_arc_ok = (
         min_pair_dist >= 9.89
-        and abs(d12 - 14.0) < 1e-6 and d_mid12_inc1 <= 12.0
+        and abs(d12 - 14.0) < 1e-6 and d_mid12_slot3 <= radius
         and 18.0 < d14 <= 22.0
-        and abs(d910 - 16.0) < 1e-6 and d_mid910_inc2 == 0.0
+        and abs(d910 - 16.0) < 1e-6 and d_mid910_slot8 <= radius
         and d1112 > 22.0
     )
     record(sec, "Géométrie arc conducteur & espacement Titanic (min >= 9.90 studs > 6.5)", geom_arc_ok,
-           f"minSlotDist={min_pair_dist:.2f}, d12={d12:.1f}(inc1={d_mid12_inc1:.1f}), d14={d14:.2f}(Titanic only), d910={d910:.1f}(inc2=0), d1112={d1112:.1f}")
+           f"minSlotDist={min_pair_dist:.2f}, d12={d12:.1f}(socle 3={d_mid12_slot3:.1f}), d14={d14:.2f}(Titanic only), d910={d910:.1f}(socle 8), d1112={d1112:.1f}")
 
     # 3.4 Graphe d'accessibilité des 12 espèces et 6 recettes (BFS depuis les 3 œufs permanents)
     reachable_species = set()
@@ -1027,7 +1017,7 @@ def verify_luau_contracts_and_bugs(content: dict, econ: dict) -> None:
     # BUG CHECK 2 (CRITICAL): Genetics.computeFusionPreview float overflow > 2^53-1 en post-Dc (stabilizerTier >= 3)
     # Calcul exact du max de computeCreatureBaseFraction pour Astralys 5 mutations Titanic Gen 50 post-Dc Tier 6
     max_base_astralys = (
-        650 * (5 / 2) * 3 * 4 * 6 * 10  # base * 5 mutations = 1_170_000
+        650 * (5 / 2) * 3 * 5 * 8 * 20  # base * 5 mutations = 3_900_000
         * 1.6  # synergie 5 mutations
         * 2.5  # Titanic
         * 5.9  # Gen 50
@@ -1060,19 +1050,11 @@ def verify_luau_contracts_and_bugs(content: dict, econ: dict) -> None:
         severity="HIGH",
     )
 
-    # BUG CHECK 4 (HIGH): HUDController & ShopPlotUI & Main.client vérifient placedInIncubator ~= nil avant de marquer un œuf prêt
+    # Seul un œuf posé sur le terrain peut éclore.
     hud_loop = re.search(r"for\s+_,\s*egg\s+in\s+ipairs\(profile\.pendingEggs.*?\n\tend", hud_src, re.S)
-    hud_checks_placed = bool(hud_loop and "placedInIncubator" in hud_loop.group(0))
-    shop_checks_placed = bool(re.search(r"egg\.placedInIncubator\s*~=\s*nil.*ready", shop_src, re.S))
-    bug4_ok = hud_checks_placed and shop_checks_placed
-    record(
-        sec,
-        "HUDController & ShopPlotUI filtrent placedInIncubator ~= nil pour les œufs prêts",
-        bug4_ok,
-        "Filtre placedInIncubator présent" if bug4_ok else
-        "DÉFAUT HAUT: HUDController.luau:796-800 et ShopPlotUI.luau:326-378 comptent/affichent egg_starter_2 (placedInIncubator=nil) comme 'Prêt à éclore' après 8s avant éclosion du 1er œuf -> clic renvoie ERR_EGG_NOT_INCUBATING !",
-        severity="HIGH",
-    )
+    filtered = bool(hud_loop and "egg.slotIndex" in hud_loop.group(0))
+    record(sec, "Œufs en barre exclus des éclosions", filtered and "onHatchEgg" not in shop_src,
+           "Vérification du HUD et de la boutique",severity="HIGH")
 
     # BUG CHECK 5 (MEDIUM): Codes d'erreur serveur traduits dans Main.client.luau
     srv_err_codes = set(re.findall(r'code\s*=\s*"(ERR_[A-Z0-9_]+)"', hfs_src))
